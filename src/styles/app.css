@@ -401,6 +401,11 @@ img { display: block; }
   flex-shrink: 0;
 }
 .m-kf-hero.is-victim { filter: grayscale(0.75); opacity: 0.72; }
+.m-kf-fb { width: 11px; height: 13px; flex-shrink: 0; }
+.m-kf-chip.is-firstblood {
+  background: rgba(246, 24, 72, 0.22);
+  border-color: rgba(246, 24, 72, 0.55);
+}
 .m-kf-sword { width: 10px; height: 10px; opacity: 0.8; flex-shrink: 0; }
 .m-kf-name { overflow: hidden; text-overflow: ellipsis; }
 .m-kf-name--radiant { color: #fff; }

@@ -343,14 +343,19 @@ export function useDotaSimulation() {
           return {
             ...prev,
             phase: 'live',
-            firstBlood: prev.firstBlood === 'radiant' ? 'dire' : 'radiant',
+            firstBlood: 'radiant',
             feed: [
               ...prev.feed.slice(-4),
               {
                 id: `fb-${Date.now()}`,
-                kind: 'event',
-                text: `First Blood · ${prev.firstBlood === 'radiant' ? 'OG' : 'Team Spirit'}`,
-                tone: 'dire',
+                kind: 'kill',
+                firstBlood: true,
+                killer: prev.players.radiant[0].name,
+                killerSide: 'radiant',
+                killerHero: prev.players.radiant[0].hero.avatar,
+                victim: prev.players.dire[0].name,
+                victimSide: 'dire',
+                victimHero: prev.players.dire[0].hero.avatar,
               },
             ],
             fx: 'firstblood',

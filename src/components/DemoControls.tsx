@@ -153,6 +153,9 @@ export const DemoControls: React.FC<DemoControlsProps> = ({
           <button type="button" onClick={() => onScenario('roshan')}>
             Рошан (Aegis)
           </button>
+          <button type="button" onClick={() => onScenario('firstblood')}>
+            First Blood (в фид)
+          </button>
           <button type="button" onClick={() => onScenario('teamfight')}>
             Тимфайт -3
           </button>

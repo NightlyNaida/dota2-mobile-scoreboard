@@ -53,9 +53,10 @@ export interface DotaFeedEvent {
   victim?: string;
   victimSide?: Side;
   victimHero?: string;
+  firstBlood?: boolean;
   streak?: string;
   text?: string;
-  tone?: 'roshan' | 'radiant' | 'dire' | 'gold';
+  tone?: 'roshan' | 'radiant' | 'dire' | 'gold' | 'blood';
 }
 
 export interface MapScoreEntry {

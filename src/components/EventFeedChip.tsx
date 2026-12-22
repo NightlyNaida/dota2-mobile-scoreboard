@@ -11,7 +11,18 @@ export const EventFeedChip: React.FC<EventFeedChipProps> = ({ entry }) => {
 
   if (entry.kind === 'kill') {
     return (
-      <div key={entry.id} className="m-kf-chip">
+      <div
+        key={entry.id}
+        className={`m-kf-chip${entry.firstBlood ? ' is-firstblood' : ''}`}
+      >
+        {entry.firstBlood && (
+          <img
+            className="m-kf-fb"
+            src={asset('assets/dota/icons/first-blood.svg')}
+            alt="FB"
+            title="Первая кровь"
+          />
+        )}
         {entry.killerHero && (
           <img className="m-kf-hero" src={asset(entry.killerHero)} alt="" />
         )}
@@ -36,6 +47,9 @@ export const EventFeedChip: React.FC<EventFeedChipProps> = ({ entry }) => {
     >
       {entry.tone === 'roshan' && (
         <img className="m-kf-ev-ico" src={asset('assets/dota/icons/roshan.svg')} alt="" />
+      )}
+      {entry.tone === 'blood' && (
+        <img className="m-kf-fb" src={asset('assets/dota/icons/first-blood.svg')} alt="FB" />
       )}
       <span className="m-chip-lbl">{entry.text}</span>
     </div>

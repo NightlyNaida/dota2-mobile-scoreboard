@@ -190,14 +190,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               <div className="m-ov-grid">
                 <div className="m-team m-team--radiant">
                   <div className="m-team__logo-wrap">
-                    {state.firstBlood === 'radiant' && (
-                      <img
-                        className="dota-fb-badge dota-fb-badge--l"
-                        src={asset('assets/dota/icons/first-blood.svg')}
-                        alt="First Blood"
-                        title="Первая кровь"
-                      />
-                    )}
                     <div className="m-team__logo">
                       <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
                     </div>
@@ -247,14 +239,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     <div className="m-team__logo">
                       <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
                     </div>
-                    {state.firstBlood === 'dire' && (
-                      <img
-                        className="dota-fb-badge dota-fb-badge--r"
-                        src={asset('assets/dota/icons/first-blood.svg')}
-                        alt="First Blood"
-                        title="Первая кровь"
-                      />
-                    )}
                   </div>
                   <span className="m-team__name">{TEAMS.dire.name}</span>
                   <span className="m-team__rank">{TEAMS.dire.rank}</span>
