@@ -50,6 +50,69 @@ function easeMorph(x: number): number {
   return 1 - Math.pow(1 - x, 3.2);
 }
 
+// Fritsch-Carlson Monotone Cubic Spline -> smooth rounded peaks & valleys without overshoot
+function buildSmoothRoundedPath(pts: { x: number; y: number }[]): string {
+  const n = pts.length;
+  if (n < 2) return '';
+  if (n === 2) {
+    return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} L ${pts[1].x.toFixed(1)} ${pts[1].y.toFixed(1)}`;
+  }
+
+  const dx: number[] = [];
+  const dy: number[] = [];
+  const slopes: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dxi = Math.max(0.5, pts[i + 1].x - pts[i].x);
+    const dyi = pts[i + 1].y - pts[i].y;
+    dx.push(dxi);
+    dy.push(dyi);
+    slopes.push(dyi / dxi);
+  }
+
+  const tangents: number[] = new Array(n);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    const s0 = slopes[i - 1];
+    const s1 = slopes[i];
+    if (s0 * s1 <= 0) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (s0 + s1) / 2;
+    }
+  }
+
+  for (let i = 0; i < n - 1; i++) {
+    const s = slopes[i];
+    if (Math.abs(s) < 1e-5) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const a = tangents[i] / s;
+      const b = tangents[i + 1] / s;
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const scale = 3 / h;
+        tangents[i] = scale * a * s;
+        tangents[i + 1] = scale * b * s;
+      }
+    }
+  }
+
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const seg = (p1.x - p0.x) / 3;
+    const c1x = p0.x + seg;
+    const c1y = p0.y + tangents[i] * seg;
+    const c2x = p1.x - seg;
+    const c2y = p1.y - tangents[i + 1] * seg;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 const RAD_GREEN = '#38D97A';
 const DIRE_RED = '#FF4D5E';
 
@@ -137,11 +200,11 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const X_PLOT_RIGHT = W - 34;
   const PLOT_W = Math.max(120, X_PLOT_RIGHT - X_PLOT_LEFT);
 
-  // Vertical layout inside 278px normal height (scales smoothly during 280->324 morph)
-  const botH = 57;
+  // Vertical layout inside 278px normal height (scales smoothly during 280->322 morph)
+  const botH = 58;
   const Y_TOP = 75; // +scaleK dashed line
   const Y_KILL_TOP = 66.5; // Top Radiant kills rail (above Y_TOP, below feed)
-  const Y_BOT = Math.min(206, H - botH - 24); // -scaleK dashed line
+  const Y_BOT = Math.min(205, H - botH - 24); // -scaleK dashed line
   const Y_KILL_BOT = Y_BOT + 7.5; // Bottom Dire kills rail (below Y_BOT, above time axis)
   const Y_MID = (Y_TOP + Y_BOT) / 2;
   const Y_HALF = Math.max(28, (Y_BOT - Y_TOP) / 2);
@@ -162,27 +225,28 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const rightEarCurve = `M ${rx.toFixed(1)} ${earY} C ${rx.toFixed(1)} ${(earY + 6.667 * sy).toFixed(2)}, ${(rx - 14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(rx - 21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(rx - 27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${(rx - earW).toFixed(2)} ${(earY + 24.167 * sy).toFixed(2)}, ${(rx - earW).toFixed(2)} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${(rx - earW).toFixed(2)} ${(earY + 56.667 * sy).toFixed(2)}, ${(rx - 27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(rx - 21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(rx - 14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, ${rx.toFixed(1)} ${(earY + 73.333 * sy).toFixed(2)}, ${rx.toFixed(1)} ${earY + earH}`;
   const rightEarFillD = `${rightEarCurve} Z`;
 
-  // WIDE Bottom Decorative Ear-Plate that morphs smoothly (morphT: 0 -> 1) into the full-card 5v5 surface!
-  const tM = morphT;
-  const plateTop = (1 - tM) * (H - botH + 0.5) - tM * 1;
-  const shoulder = (1 - tM) * 20; // sleek 20px S-curve shoulder on full-width 0..W base!
-  const flare = (1 - tM) * (botH - 0.5);
+  // Lush C1-smooth BetBoom Ear-Shaped Bottom Decorative Plate (34px rounded S-shoulders + wide flat plateau enclosing all 10 avatars!)
+  const u = 1 - morphT;
+  const plateTop = u * (H - botH + 0.5) - morphT * 1;
+  const flare = u * (botH - 0.5);
   const sY1 = plateTop + flare;
-  const xL = -2 * tM; // spans full 0..W at t=0, tucks -2..W+2 at t=1
-  const xR = W + 2 * tM;
-  const k1 = 5.5 * (1 - tM);
-  const k2 = 8 * (1 - tM);
-  const k3 = 11 * (1 - tM);
-  const k4 = 15 * (1 - tM);
+  const xL = -2 * morphT;
+  const xR = W + 2 * morphT;
+  const c1 = 9 * u;
+  const c2 = 12 * u;
+  const c3 = 15 * u;
+  const c4 = 18.5 * u;
+  const c5 = 24.5 * u;
+  const shoulder = 34 * u;
 
   const bottomEarCurve =
     `M ${xL.toFixed(1)} ${H + 1} ` +
     `L ${xL.toFixed(1)} ${sY1.toFixed(2)} ` +
-    `C ${(xL + k1).toFixed(2)} ${sY1.toFixed(2)}, ${(xL + k2).toFixed(2)} ${(sY1 - flare * 0.32).toFixed(2)}, ${(xL + k3).toFixed(2)} ${(sY1 - flare * 0.62).toFixed(2)} ` +
-    `C ${(xL + k4).toFixed(2)} ${(plateTop + flare * 0.12).toFixed(2)}, ${(xL + shoulder * 0.78).toFixed(2)} ${plateTop.toFixed(2)}, ${(xL + shoulder).toFixed(2)} ${plateTop.toFixed(2)} ` +
+    `C ${(xL + c1).toFixed(2)} ${sY1.toFixed(2)}, ${(xL + c2).toFixed(2)} ${(sY1 - flare * 0.23).toFixed(2)}, ${(xL + c3).toFixed(2)} ${(sY1 - flare * 0.47).toFixed(2)} ` +
+    `C ${(xL + c4).toFixed(2)} ${(plateTop + flare * 0.25).toFixed(2)}, ${(xL + c5).toFixed(2)} ${plateTop.toFixed(2)}, ${(xL + shoulder).toFixed(2)} ${plateTop.toFixed(2)} ` +
     `H ${(xR - shoulder).toFixed(2)} ` +
-    `C ${(xR - shoulder * 0.78).toFixed(2)} ${plateTop.toFixed(2)}, ${(xR - k4).toFixed(2)} ${(plateTop + flare * 0.12).toFixed(2)}, ${(xR - k3).toFixed(2)} ${(sY1 - flare * 0.62).toFixed(2)} ` +
-    `C ${(xR - k2).toFixed(2)} ${(sY1 - flare * 0.32).toFixed(2)}, ${(xR - k1).toFixed(2)} ${sY1.toFixed(2)}, ${xR.toFixed(1)} ${sY1.toFixed(2)} ` +
+    `C ${(xR - c5).toFixed(2)} ${plateTop.toFixed(2)}, ${(xR - c4).toFixed(2)} ${(plateTop + flare * 0.25).toFixed(2)}, ${(xR - c3).toFixed(2)} ${(sY1 - flare * 0.47).toFixed(2)} ` +
+    `C ${(xR - c2).toFixed(2)} ${(sY1 - flare * 0.23).toFixed(2)}, ${(xR - c1).toFixed(2)} ${sY1.toFixed(2)}, ${xR.toFixed(1)} ${sY1.toFixed(2)} ` +
     `L ${xR.toFixed(1)} ${H + 1}`;
   const bottomEarFillD = `${bottomEarCurve} Z`;
 
@@ -296,12 +360,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     minute: p.minute,
   }));
 
-  const lineD =
-    gCoords.length >= 2
-      ? gCoords
-          .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-          .join(' ')
-      : '';
+  const lineD = buildSmoothRoundedPath(gCoords);
 
   const areaD =
     gCoords.length >= 2
@@ -940,11 +999,13 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 aria-hidden="true"
               />
 
-              {/* WHITE Cursor Chip: shows WHO KILLED WHOM when snapped to a kill marker, or NW + Minute otherwise! */}
+              {/* Side-colored Cursor Chip (Green Radiant / Red Dire for leading side OR kill author, with contrast-aware inner elements!) */}
               <div
-                className={`dota-nw-attached-pill${pillOnLeft ? ' is-left' : ''}${
-                  snappedKill ? ' is-kill' : ''
-                }${isPanning || cursorMin !== null ? ' is-panning' : ''}`}
+                className={`dota-nw-attached-pill is-${
+                  snappedKill ? snappedKill.side : activeLeadSide
+                }${pillOnLeft ? ' is-left' : ''}${snappedKill ? ' is-kill' : ''}${
+                  isPanning || cursorMin !== null ? ' is-panning' : ''
+                }`}
                 style={{
                   left: `${((pillOnLeft ? activeX - 9 : activeX + 9) / W) * 100}%`,
                   top: `${Math.min(68, Math.max(29, activeYPct))}%`,
@@ -960,10 +1021,12 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                       />
                     )}
                     <img src={asset(snappedKill.killerHero)} alt="" className="dnap-hero" />
-                    <span className={`dnap-killer is-${snappedKill.side}`}>
-                      {snappedKill.killer}
-                    </span>
-                    <span className="dnap-swords">⚔</span>
+                    <span className="dnap-killer">{snappedKill.killer}</span>
+                    <img
+                      src={asset('assets/dota/icons/swords.svg')}
+                      alt=""
+                      className="dnap-swords-ico"
+                    />
                     <span className="dnap-victim">{snappedKill.victim}</span>
                     <img
                       src={asset(snappedKill.victimHero)}

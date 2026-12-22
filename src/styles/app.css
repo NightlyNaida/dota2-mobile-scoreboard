@@ -919,23 +919,38 @@ img { display: block; }
   box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.25);
 }
 
-/* WHITE Cursor Chip: Net Worth + Minute OR Who-Killed-Whom when snapped to a kill marker */
+/* Side-colored Cursor Chip (Radiant Green w/ dark ink, Dire Red w/ crisp white ink!) */
 .dota-nw-attached-pill {
+  --pill-bg: #38d97a;
+  --pill-fg: #0b1c12;
+  --pill-fg-muted: rgba(11, 28, 18, 0.76);
+  --pill-sep: rgba(11, 28, 18, 0.22);
+  --pill-ring: rgba(11, 28, 18, 0.26);
   position: absolute;
   transform: translate(0, -50%);
   z-index: 5;
   height: 21px;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.97);
-  color: #14161d;
+  background: var(--pill-bg);
+  color: var(--pill-fg);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.46);
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
   pointer-events: none;
-  transition: top 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    top 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.dota-nw-attached-pill.is-dire {
+  --pill-bg: #e83a4e;
+  --pill-fg: #ffffff;
+  --pill-fg-muted: rgba(255, 255, 255, 0.85);
+  --pill-sep: rgba(255, 255, 255, 0.28);
+  --pill-ring: rgba(255, 255, 255, 0.38);
 }
 .dota-nw-attached-pill.is-kill {
   height: 22px;
@@ -945,7 +960,7 @@ img { display: block; }
 .dota-nw-attached-pill.is-left {
   transform: translate(-100%, -50%);
 }
-.dota-nw-attached-pill.is-panning { transition: none; }
+.dota-nw-attached-pill.is-panning { transition: background-color 0.15s ease, color 0.15s ease; }
 .dota-nw-attached-pill::before {
   content: '';
   position: absolute;
@@ -953,9 +968,10 @@ img { display: block; }
   top: 50%;
   width: 6px;
   height: 6px;
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--pill-bg);
   transform: translateY(-50%) rotate(45deg);
   border-radius: 1px;
+  transition: background-color 0.15s ease;
 }
 .dota-nw-attached-pill.is-left::before {
   left: auto;
@@ -964,12 +980,13 @@ img { display: block; }
 .dota-nw-attached-pill__val {
   font-size: 10.5px;
   font-weight: 700;
+  color: var(--pill-fg);
   line-height: 1;
 }
 .dota-nw-attached-pill__team {
   font-size: 9px;
   font-weight: 700;
-  opacity: 0.72;
+  color: var(--pill-fg-muted);
   line-height: 1;
 }
 .dota-nw-attached-pill__min {
@@ -977,8 +994,8 @@ img { display: block; }
   font-weight: 700;
   padding-left: 4px;
   margin-left: 1px;
-  border-left: 1px solid rgba(20, 22, 29, 0.18);
-  opacity: 0.62;
+  border-left: 1px solid var(--pill-sep);
+  color: var(--pill-fg-muted);
   line-height: 1;
 }
 .dnap-fb {
@@ -986,33 +1003,46 @@ img { display: block; }
   height: 11px;
   flex-shrink: 0;
 }
+.dota-nw-attached-pill.is-radiant .dnap-fb {
+  filter: brightness(0.12);
+}
+.dota-nw-attached-pill.is-dire .dnap-fb {
+  filter: brightness(0) invert(1);
+}
 .dnap-hero {
   width: 13px;
   height: 13px;
   border-radius: 50%;
   object-fit: cover;
+  border: 1px solid var(--pill-ring);
   flex-shrink: 0;
 }
 .dnap-hero.is-victim {
-  filter: grayscale(0.65);
-  opacity: 0.78;
+  filter: grayscale(0.55);
+  opacity: 0.85;
 }
 .dnap-killer {
   font-size: 9.5px;
   font-weight: 700;
+  color: var(--pill-fg);
   line-height: 1;
 }
-.dnap-killer.is-radiant { color: #118243; }
-.dnap-killer.is-dire { color: #c71f33; }
-.dnap-swords {
-  font-size: 8.5px;
-  line-height: 1;
-  opacity: 0.52;
+.dnap-swords-ico {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+.dota-nw-attached-pill.is-radiant .dnap-swords-ico {
+  filter: brightness(0.08);
+}
+.dota-nw-attached-pill.is-dire .dnap-swords-ico {
+  filter: brightness(0) invert(1);
 }
 .dnap-victim {
   font-size: 9.5px;
   font-weight: 700;
-  color: rgba(20, 22, 29, 0.76);
+  color: var(--pill-fg-muted);
   line-height: 1;
 }
 
@@ -1061,7 +1091,7 @@ img { display: block; }
 }
 .dota-nw-feed-float .m-kf-hero { width: 11px; height: 11px; }
 
-/* ==================== WIDE BOTTOM FROSTED HEROES BAR (5v5 NW / K-D ROTATION) ==================== */
+/* ==================== WIDE ROUNDED BOTTOM HEROES EAR-BAR (all 10 avatars comfortably inside plateau!) ==================== */
 .dota-heroes-ear {
   position: absolute;
   left: 0;
@@ -1075,20 +1105,21 @@ img { display: block; }
   z-index: 2;
   width: 100%;
   height: 100%;
-  padding: 6px 14px 4px;
+  /* 33px horizontal padding matches the 34px rounded top plateau start so avatars sit 100% inside! */
+  padding: 8px 33px 5px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .dhe-center-gap {
-  width: 34px;
+  width: 28px;
   flex-shrink: 0;
 }
 .dhe-side {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   align-items: center;
 }
 .dhe-hero {
@@ -1100,13 +1131,13 @@ img { display: block; }
 }
 .dhe-avatar {
   position: relative;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: min(22px, 100%);
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(10, 12, 18, 0.7);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
 .dhe-avatar img {
@@ -1146,9 +1177,9 @@ img { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1522,12 +1553,12 @@ img { display: block; }
 .m-players-switch--in-card {
   position: absolute;
   left: 50%;
-  bottom: 11px;
+  bottom: 13px;
   transform: translateX(-50%);
   z-index: 14;
-  width: 32px;
-  height: 34px;
-  border-radius: 10px;
+  width: 28px;
+  height: 31px;
+  border-radius: 9px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
   transition:
