@@ -756,18 +756,26 @@ img { display: block; }
   color: #ffe29a;
 }
 
-/* #1 PRIORITY: FULL-BLEED NET WORTH GRAPH (full match 0..liveMin + zoom/scroll + green/red + top/bot kills!) */
+/* #1 PRIORITY: FULL-BLEED NET WORTH GRAPH (fixed 278px height — zero resize thrash on 5v5 open!) */
 .dota-nw-bg-stage {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 278px;
   z-index: 2;
   cursor: crosshair;
   touch-action: pan-y;
   overflow: hidden;
+  contain: layout paint;
+  transition: opacity 0.26s ease;
 }
 .dota-nw-bg-stage.is-zoomed { cursor: grab; }
 .dota-nw-bg-stage.is-panning { cursor: grabbing; }
-.dota-nw-bg-stage.is-roster-open { pointer-events: none; }
+.dota-nw-bg-stage.is-roster-open {
+  opacity: 0.22;
+  pointer-events: none;
+}
 .dota-nw-hud {
   position: absolute;
   inset: 0;
@@ -1091,49 +1099,95 @@ img { display: block; }
 }
 .dota-nw-feed-float .m-kf-hero { width: 11px; height: 11px; }
 
-/* ==================== WIDE ROUNDED BOTTOM HEROES EAR-BAR (all 10 avatars comfortably inside plateau!) ==================== */
-.dota-heroes-ear {
+/* ==================== GPU-SMOOTH ROUNDED BOTTOM PLATE (snug to parent frame, expands into 5v5!) ==================== */
+.dota-bottom-plate {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  height: 55px;
+  border-radius: 15px;
+  z-index: 10;
+  overflow: hidden;
+  contain: layout paint;
+  background: rgba(20, 24, 34, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition:
+    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.24s ease;
+}
+.dota-bottom-plate.is-expanded {
+  height: calc(100% - 6px);
+  background: rgba(16, 20, 29, 0.9);
+  cursor: default;
+}
+
+.dota-heroes-strip {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 8;
-  cursor: pointer;
-}
-.dota-heroes-ear__inner {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  /* 33px horizontal padding matches the 34px rounded top plateau start so avatars sit 100% inside! */
-  padding: 8px 33px 5px;
+  height: 55px;
+  padding: 5px 8px 4px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  transition:
+    opacity 0.22s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.dota-heroes-strip.is-hidden {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  pointer-events: none;
+}
+
+.dota-roster-expanded {
+  position: absolute;
+  inset: 0;
+  padding: 6px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition:
+    opacity 0.26s ease 0.05s,
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dota-roster-expanded.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
 .dhe-center-gap {
-  width: 28px;
+  width: 32px;
   flex-shrink: 0;
 }
 .dhe-side {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
   align-items: center;
 }
 .dhe-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2.5px;
   min-width: 0;
 }
 .dhe-avatar {
   position: relative;
-  width: min(22px, 100%);
-  aspect-ratio: 1 / 1;
-  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(10, 12, 18, 0.7);
@@ -1553,24 +1607,24 @@ img { display: block; }
 .m-players-switch--in-card {
   position: absolute;
   left: 50%;
-  bottom: 13px;
+  bottom: 10px;
   transform: translateX(-50%);
   z-index: 14;
-  width: 28px;
-  height: 31px;
-  border-radius: 9px;
+  width: 32px;
+  height: 34px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
   transition:
-    bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.15s;
 }
 .m-players-switch--in-card.is-expanded {
-  bottom: 6px;
+  bottom: 5px;
   width: 44px;
-  height: 26px;
+  height: 25px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
 }
