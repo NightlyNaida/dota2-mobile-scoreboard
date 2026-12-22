@@ -101,7 +101,7 @@ function buildSmoothRoundedPath(pts: { x: number; y: number }[]): string {
 
 const RAD_GREEN = '#38D97A';
 const DIRE_RED = '#FF4D5E';
-const BASE_H = 278;
+const BASE_H = 238; // Main card base height (240px card + 6px gap + 36px separate Objectives plate = 282px)
 
 export const TabOverview: React.FC<TabOverviewProps> = ({
   state,
@@ -122,7 +122,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const radiantNW = state.players.radiant.reduce((sum, p) => sum + p.netWorth, 0);
   const direNW = state.players.dire.reduce((sum, p) => sum + p.netWorth, 0);
 
-  // Destroyed enemy barracks count per side for compact objectives info
+  // Destroyed enemy barracks count per side for separate bottom Objectives plate
   const radiantRaxTaken = state.structures.filter(
     (s) => s.side === 'dire' && s.kind === 'barracks' && !s.alive,
   ).length;
@@ -169,18 +169,19 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const X_PLOT_LEFT = 50;
   const X_PLOT_RIGHT = W - 34;
   const PLOT_W = Math.max(120, X_PLOT_RIGHT - X_PLOT_LEFT);
+  const PLOT_CENTER_X = X_PLOT_LEFT + PLOT_W / 2;
 
-  const botStripH = 54;
-  const Y_TOP = 75; // +scaleK dashed line (below header + compact Roshan/Objectives strip)
-  const Y_KILL_TOP = 66.5; // Top Radiant kills rail
-  const Y_BOT = H - botStripH - 25; // 199 — -scaleK dashed line
-  const Y_KILL_BOT = Y_BOT + 7.5; // 206.5 — Bottom Dire kills rail
+  const botStripH = 52;
+  const Y_TOP = 55; // +scaleK dashed line (right below compact header!)
+  const Y_KILL_TOP = 47; // Top Radiant kills rail
+  const Y_BOT = H - botStripH - 24; // 162 — -scaleK dashed line
+  const Y_KILL_BOT = Y_BOT + 7; // 169 — Bottom Dire kills rail
   const Y_MID = (Y_TOP + Y_BOT) / 2;
   const Y_HALF = (Y_BOT - Y_TOP) / 2;
 
   // Static Left & Right frosted swipe ears
   const earW = 29;
-  const earH = 74;
+  const earH = 72;
   const earY = Math.round((Y_TOP + Y_BOT) / 2 - earH / 2);
   const sy = earH / 80;
   const sx = earW / 30;
@@ -191,26 +192,57 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const rightEarCurve = `M ${W} ${earY} C ${W} ${(earY + 6.667 * sy).toFixed(2)}, ${(W - 14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(W - 27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 24.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${W - earW} ${(earY + 56.667 * sy).toFixed(2)}, ${(W - 27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(W - 14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, ${W} ${(earY + 73.333 * sy).toFixed(2)}, ${W} ${earY + earH}`;
   const rightEarFillD = `${rightEarCurve} Z`;
 
-  // ==================== ZOOM (pinch / wheel / double-tap), SCROLL & MAGNETIC CURSOR ====================
+  // ==================== ZOOM, FREE EDGE-OVERSCROLL PAN & MAGNETIC CURSOR ====================
+  // panCenterMin = minute located at PLOT_CENTER_X when zoomed!
+  // Allowed range: [-spanMin * 0.2 .. liveMin + spanMin * 0.2] so 0:00 can be dragged WELL PAST CENTER to the right,
+  // and liveMin can be dragged WELL PAST CENTER to the left!
   const [zoom, setZoom] = useState<number>(1);
-  const [panEndMin, setPanEndMin] = useState<number | null>(null);
+  const [panCenterMin, setPanCenterMin] = useState<number | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [cursorMin, setCursorMin] = useState<number | null>(null);
   const [snappedKillId, setSnappedKillId] = useState<string | null>(null);
 
   const liveMin = Math.max(2, state.gameTimeSec / 60);
   const isZoomed = zoom > 1.02;
-  const spanMin = isZoomed ? Math.max(3, liveMin / zoom) : liveMin;
-  const viewEndMin = !isZoomed
-    ? liveMin
-    : panEndMin === null
-      ? liveMin
-      : Math.max(spanMin, Math.min(liveMin, panEndMin));
-  const viewStartMin = !isZoomed ? 0 : Math.max(0, viewEndMin - spanMin);
-  const isAtLiveEdge = liveMin - viewEndMin < 0.2;
+  const spanMin = isZoomed ? Math.max(2.5, liveMin / zoom) : liveMin;
 
-  const viewStateRef = useRef({ zoom, viewStartMin, viewEndMin, liveMin, PLOT_W, X_PLOT_LEFT });
-  viewStateRef.current = { zoom, viewStartMin, viewEndMin, liveMin, PLOT_W, X_PLOT_LEFT };
+  const minPanCenter = -spanMin * 0.22; // lets 0:00 slide right to ~72% of viewport (well right of center!)
+  const maxPanCenter = liveMin + spanMin * 0.22; // lets liveMin slide left to ~28% of viewport (well left of center!)
+
+  const effectiveCenterMin = !isZoomed
+    ? liveMin / 2
+    : panCenterMin === null
+      ? liveMin - spanMin / 2
+      : Math.max(minPanCenter, Math.min(maxPanCenter, panCenterMin));
+
+  const viewStartMin = !isZoomed ? 0 : effectiveCenterMin - spanMin / 2;
+  const viewEndMin = !isZoomed ? liveMin : effectiveCenterMin + spanMin / 2;
+  const isFollowingLive = !isZoomed || panCenterMin === null;
+
+  const viewStateRef = useRef({
+    zoom,
+    spanMin,
+    viewStartMin,
+    viewEndMin,
+    effectiveCenterMin,
+    minPanCenter,
+    maxPanCenter,
+    liveMin,
+    PLOT_W,
+    X_PLOT_LEFT,
+  });
+  viewStateRef.current = {
+    zoom,
+    spanMin,
+    viewStartMin,
+    viewEndMin,
+    effectiveCenterMin,
+    minPanCenter,
+    maxPanCenter,
+    liveMin,
+    PLOT_W,
+    X_PLOT_LEFT,
+  };
 
   const series = useMemo(() => {
     const base = state.chart.map((p) => ({ minute: p.minute, goldDiff: p.goldDiff }));
@@ -250,21 +282,23 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     };
   }, [series]);
 
-  // Adaptive Y-axis for current viewport
+  // Adaptive Y-axis for current visible data range (clamped to actual match data [0..liveMin])
   const targetMaxAbs = useMemo(() => {
+    const dataStart = Math.max(0, Math.min(liveMin, viewStartMin));
+    const dataEnd = Math.max(dataStart, Math.min(liveMin, viewEndMin));
     let peak = Math.max(
       600,
-      Math.abs(goldAtMin(viewStartMin)),
-      Math.abs(goldAtMin(viewEndMin)),
+      Math.abs(goldAtMin(dataStart)),
+      Math.abs(goldAtMin(dataEnd)),
     );
     for (const p of series) {
-      if (p.minute >= viewStartMin && p.minute <= viewEndMin) {
+      if (p.minute >= dataStart && p.minute <= dataEnd) {
         const a = Math.abs(p.goldDiff);
         if (a > peak) peak = a;
       }
     }
     return pickAdaptiveScale(peak);
-  }, [series, viewStartMin, viewEndMin, goldAtMin]);
+  }, [series, viewStartMin, viewEndMin, liveMin, goldAtMin]);
 
   const [animMaxAbs, setAnimMaxAbs] = useState<number>(targetMaxAbs);
   useEffect(() => {
@@ -307,7 +341,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   // Visible unnumbered Top (Radiant) & Bottom (Dire) kill ticks
   const visibleKills = useMemo(() => {
     return state.killMarkers
-      .filter((km) => km.minute >= viewStartMin - 0.15 && km.minute <= viewEndMin + 0.15)
+      .filter((km) => km.minute >= viewStartMin - 0.5 && km.minute <= viewEndMin + 0.5)
       .map((km) => ({
         ...km,
         x: xOfMin(km.minute),
@@ -321,27 +355,30 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     [snappedKillId, visibleKills],
   );
 
-  const activeMin = snappedKill
+  // Active cursor minute (clamped cleanly to [0 .. liveMin] so curve dot always rides on real match data!)
+  const rawActiveMin = snappedKill
     ? snappedKill.minute
-    : cursorMin !== null && cursorMin >= viewStartMin && cursorMin <= viewEndMin
+    : cursorMin !== null
       ? cursorMin
-      : isAtLiveEdge
+      : isFollowingLive
         ? liveMin
-        : (viewStartMin + viewEndMin) / 2;
+        : effectiveCenterMin;
+  const activeMin = Math.max(0, Math.min(liveMin, rawActiveMin));
 
-  const isInspecting = snappedKill !== null || cursorMin !== null || !isAtLiveEdge;
+  const isInspecting = snappedKill !== null || cursorMin !== null || !isFollowingLive;
   const activeGold =
-    !isInspecting && isAtLiveEdge ? state.goldDiff : Math.round(goldAtMin(activeMin));
+    !isInspecting && isFollowingLive ? state.goldDiff : Math.round(goldAtMin(activeMin));
   const activeLeadSide: Side = activeGold >= 0 ? 'radiant' : 'dire';
-  const liveLeadSide: Side = state.goldDiff >= 0 ? 'radiant' : 'dire';
   const activeX = xOfMin(activeMin);
   const activeY = yOfGold(activeGold);
   const activeYPct = (activeY / H) * 100;
   const pillOnLeft = activeX > W * 0.5;
 
   const updateMagneticCursorFromPoint = (localX: number, localY: number) => {
-    const clampedX = Math.max(X_PLOT_LEFT, Math.min(X_PLOT_RIGHT, localX));
-    const snapRadius = isZoomed ? 12 : 9.5;
+    const minCurveX = Math.max(earW + 4, xOfMin(0));
+    const maxCurveX = Math.min(W - earW - 4, xOfMin(liveMin));
+    const clampedX = Math.max(minCurveX, Math.min(maxCurveX, localX));
+    const snapRadius = isZoomed ? 13 : 9.5;
     let best: (typeof visibleKills)[number] | null = null;
     let bestScore = Infinity;
 
@@ -365,7 +402,8 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     } else {
       setSnappedKillId(null);
       const ratio = (clampedX - X_PLOT_LEFT) / PLOT_W;
-      setCursorMin(viewStartMin + ratio * (viewEndMin - viewStartMin));
+      const m = Math.max(0, Math.min(liveMin, viewStartMin + ratio * (viewEndMin - viewStartMin)));
+      setCursorMin(m);
     }
   };
 
@@ -393,31 +431,25 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     }
   }
   const timeTicks = vGridLines.filter(
-    (t) => t.major && t.m <= liveMin + 0.2 && t.x >= X_PLOT_LEFT - 4 && t.x <= X_PLOT_RIGHT + 6,
+    (t) => t.major && t.m >= 0 && t.m <= liveMin + 0.2 && t.x >= earW + 8 && t.x <= W - earW - 8,
   );
 
-  // ==================== ZOOM & PAN INTERACTIONS (gesture-driven, zero overlay buttons) ====================
+  // ==================== ZOOM & UNRESTRICTED EDGE-OVERSCROLL PAN ====================
   const applyZoomAroundMinute = (nextZoomRaw: number, anchorMin: number, anchorRatio: number) => {
     const nextZoom = Math.max(1, Math.min(6, nextZoomRaw));
     if (nextZoom <= 1.02) {
       setZoom(1);
-      setPanEndMin(null);
+      setPanCenterMin(null);
       return;
     }
-    const nextSpan = Math.max(3, viewStateRef.current.liveMin / nextZoom);
-    let nextStart = anchorMin - anchorRatio * nextSpan;
-    let nextEnd = nextStart + nextSpan;
-    if (nextStart < 0) {
-      nextStart = 0;
-      nextEnd = nextSpan;
-    }
-    if (nextEnd >= viewStateRef.current.liveMin - 0.12) {
-      setZoom(nextZoom);
-      setPanEndMin(null);
-    } else {
-      setZoom(nextZoom);
-      setPanEndMin(nextEnd);
-    }
+    const vs = viewStateRef.current;
+    const nextSpan = Math.max(2.5, vs.liveMin / nextZoom);
+    const nextStart = anchorMin - anchorRatio * nextSpan;
+    const nextCenter = nextStart + nextSpan / 2;
+    const lo = -nextSpan * 0.22;
+    const hi = vs.liveMin + nextSpan * 0.22;
+    setZoom(nextZoom);
+    setPanCenterMin(Math.max(lo, Math.min(hi, nextCenter)));
   };
 
   useEffect(() => {
@@ -429,10 +461,12 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       if (vs.zoom > 1.02 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         e.preventDefault();
         e.stopPropagation();
-        const span = vs.viewEndMin - vs.viewStartMin;
-        const dMin = (e.deltaX / Math.max(80, vs.PLOT_W)) * span;
-        const nextEnd = Math.max(span, Math.min(vs.liveMin, vs.viewEndMin + dMin));
-        setPanEndMin(vs.liveMin - nextEnd < 0.15 ? null : nextEnd);
+        const dMin = (e.deltaX / Math.max(80, vs.PLOT_W)) * vs.spanMin;
+        const nextCenter = Math.max(
+          vs.minPanCenter,
+          Math.min(vs.maxPanCenter, vs.effectiveCenterMin + dMin),
+        );
+        setPanCenterMin(nextCenter);
         return;
       }
       if (Math.abs(e.deltaY) > 1) {
@@ -455,7 +489,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     pointerId: -1,
     mode: 'scrub' as 'scrub' | 'pan',
     startX: 0,
-    startEndMin: 0,
+    startCenterMin: 0,
     moved: false,
   });
   const pinchRef = useRef({
@@ -521,7 +555,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       lastTapRef.current = { time: 0, x: 0 };
       if (isZoomed) {
         setZoom(1);
-        setPanEndMin(null);
+        setPanCenterMin(null);
         setCursorMin(null);
         setSnappedKillId(null);
       } else {
@@ -535,7 +569,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
     e.currentTarget.setPointerCapture(e.pointerId);
 
-    const nearKillRail = Math.abs(localY - Y_KILL_TOP) < 16 || Math.abs(localY - Y_KILL_BOT) < 16;
+    const nearKillRail = Math.abs(localY - Y_KILL_TOP) < 15 || Math.abs(localY - Y_KILL_BOT) < 15;
     const mode: 'scrub' | 'pan' = isZoomed && !nearKillRail ? 'pan' : 'scrub';
 
     gestureRef.current = {
@@ -543,7 +577,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       pointerId: e.pointerId,
       mode,
       startX: e.clientX,
-      startEndMin: viewEndMin,
+      startCenterMin: effectiveCenterMin,
       moved: false,
     };
 
@@ -577,19 +611,25 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       updateMagneticCursorFromPoint(localX, localY);
     } else {
       const dMin = (dx / PLOT_W) * spanMin;
-      const nextEnd = Math.max(spanMin, Math.min(liveMin, g.startEndMin - dMin));
-      setPanEndMin(liveMin - nextEnd < 0.15 ? null : nextEnd);
-      const centerPx = (X_PLOT_LEFT + X_PLOT_RIGHT) / 2;
-      let centerSnap: (typeof visibleKills)[number] | null = null;
-      let best = 8;
-      for (const km of visibleKills) {
-        const dist = Math.abs(km.x - centerPx);
-        if (dist < best) {
-          best = dist;
-          centerSnap = km;
+      const nextCenter = Math.max(
+        minPanCenter,
+        Math.min(maxPanCenter, g.startCenterMin - dMin),
+      );
+      setPanCenterMin(nextCenter);
+
+      // Magnetically snap center playhead to any kill passing near PLOT_CENTER_X while dragging!
+      const nextStart = nextCenter - spanMin / 2;
+      let centerSnapId: string | null = null;
+      let bestDist = 11;
+      for (const km of state.killMarkers) {
+        const kx = X_PLOT_LEFT + ((km.minute - nextStart) / Math.max(0.1, spanMin)) * PLOT_W;
+        const dist = Math.abs(kx - PLOT_CENTER_X);
+        if (dist < bestDist) {
+          bestDist = dist;
+          centerSnapId = km.id;
         }
       }
-      setSnappedKillId(centerSnap ? centerSnap.id : null);
+      setSnappedKillId(centerSnapId);
       setCursorMin(null);
     }
   };
@@ -712,7 +752,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
         isCollapsed ? ' is-collapsed' : ''
       }`}
     >
-      {/* Morphing Glass Card */}
+      {/* MAIN SCOREBOARD CARD (Net Worth Graph + Frameless 5v5 Heroes) */}
       <div
         ref={cardRef}
         className={`m-card m-card--morph${isRosterOpen ? ' is-expanded' : ''}${
@@ -723,7 +763,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       >
         <div key={state.fxNonce} className={`m-fx ${fxClass}`} aria-hidden="true" />
 
-        {/* CHART STAGE (full-bleed green/red rounded spline + top/bot kill ticks + magnetic cursor) */}
+        {/* CHART STAGE */}
         {!isDraft && !isCollapsed && (
           <div
             ref={chartStageRef}
@@ -779,7 +819,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   const color = km.side === 'radiant' ? RAD_GREEN : DIRE_RED;
                   const isSnap = snappedKill?.id === km.id;
                   const w = isSnap ? 3.8 : 2.4;
-                  const h = isSnap ? 9.6 : km.firstBlood ? 8 : 6.4;
+                  const h = isSnap ? 9.4 : km.firstBlood ? 7.8 : 6.2;
                   return (
                     <g
                       key={km.id}
@@ -850,7 +890,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 }`}
                 style={{
                   left: `${((pillOnLeft ? activeX - 9 : activeX + 9) / W) * 100}%`,
-                  top: `${Math.min(68, Math.max(29, activeYPct))}%`,
+                  top: `${Math.min(68, Math.max(25, activeYPct))}%`,
                 }}
               >
                 {snappedKill ? (
@@ -912,7 +952,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
           </div>
         )}
 
-        {/* LAYER 1: MACRO HEADER + COMPACT ROSHAN/OBJECTIVES + FRAMELESS BOTTOM HEROES STRIP */}
+        {/* LAYER 1: MACRO HEADER + FRAMELESS BOTTOM HEROES STRIP */}
         <div
           className={`m-view-layer m-view-layer--macro${
             isRosterOpen ? ' is-hidden' : ' is-shown'
@@ -986,7 +1026,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
             </div>
           ) : (
             <>
-              {/* TOP ROW: Teams & Budgets + Clean Kill Score w/ Timer between sides (no icons!) */}
+              {/* TOP ROW: Teams + Understated Always-Gray Net Worth + CS2-style Vertical Series Pips beside Kills & Timer */}
               <div className="dota-macro-head">
                 <div className="dmh-team dmh-team--l">
                   <div className="dmh-logo">
@@ -996,30 +1036,40 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     <div className="dmh-name-row">
                       <span className="dmh-name">{TEAMS.radiant.name}</span>
                     </div>
-                    <div
-                      className={`dmh-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
-                      onClick={onToggleSeriesFormat}
-                      title="Тап — переключить BO3 / BO5"
-                    >
-                      <b className={`dmh-budget${liveLeadSide === 'radiant' ? ' is-leading' : ''}`}>
-                        {fmtGold(radiantNW)}
-                      </b>
-                      <em className="dmh-sep">·</em>
-                      {Array.from({ length: pipsCount }).map((_, i) => (
-                        <i key={i} className={i < state.series.radiant ? 'is-won' : ''} />
-                      ))}
-                    </div>
+                    <span className="dmh-budget">{fmtGold(radiantNW)}</span>
                   </div>
                 </div>
 
-                {/* Kill score with timer right between them — zero icons! */}
+                {/* Vertical series ticks flanking Kill Score + Timer (exact CS2 pattern!) */}
                 <div className="dmh-center">
-                  <div className="dmh-score-timer" title="Счёт по убийствам и время карты">
+                  <div className="dmh-score-timer" title="Счёт серии, убийства и время карты">
+                    <div
+                      className={`dmh-series-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      onClick={onToggleSeriesFormat}
+                      title="Тап — переключить BO3 / BO5"
+                    >
+                      {Array.from({ length: pipsCount }).map((_, i) => (
+                        <i key={i} className={state.series.radiant >= i + 1 ? 'is-won' : ''} />
+                      ))}
+                    </div>
+
                     <b>{state.kills.radiant}</b>
+
                     <span className={`dmh-time${isPause ? ' is-pause' : ''}`}>
                       {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
                     </span>
+
                     <b>{state.kills.dire}</b>
+
+                    <div
+                      className={`dmh-series-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      onClick={onToggleSeriesFormat}
+                      title="Тап — переключить BO3 / BO5"
+                    >
+                      {Array.from({ length: pipsCount }).map((_, i) => (
+                        <i key={i} className={state.series.dire >= i + 1 ? 'is-won' : ''} />
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -1028,18 +1078,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     <div className="dmh-name-row dmh-name-row--r">
                       <span className="dmh-name">{TEAMS.dire.name}</span>
                     </div>
-                    <div
-                      className={`dmh-pips dmh-pips--r${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
-                      onClick={onToggleSeriesFormat}
-                    >
-                      {Array.from({ length: pipsCount }).map((_, i) => (
-                        <i key={i} className={i < state.series.dire ? 'is-won' : ''} />
-                      ))}
-                      <em className="dmh-sep">·</em>
-                      <b className={`dmh-budget${liveLeadSide === 'dire' ? ' is-leading' : ''}`}>
-                        {fmtGold(direNW)}
-                      </b>
-                    </div>
+                    <span className="dmh-budget">{fmtGold(direNW)}</span>
                   </div>
                   <div className="dmh-logo">
                     <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
@@ -1047,39 +1086,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 </div>
               </div>
 
-              {/* SUB-ROW: Compact Roshan + Objectives Info (Towers & Barracks) */}
-              {!isCollapsed && (
-                <div
-                  className="dota-obj-strip"
-                  onClick={() => onOpenMedia('2d')}
-                  role="button"
-                  tabIndex={0}
-                  title="Открыть 2D-карту объектов и Рошана"
-                >
-                  <span className="dos-item" title="Снесённые башни">
-                    <b>{state.towers.radiant}</b>
-                    <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
-                    <b>{state.towers.dire}</b>
-                  </span>
-
-                  <span
-                    className={`dos-item dos-rosh${
-                      state.roshanStatus === 'alive' ? ' is-alive' : ''
-                    }`}
-                  >
-                    <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
-                    <span>{roshanText}</span>
-                  </span>
-
-                  <span className="dos-item" title="Снесённые линии казарм">
-                    <b>{radiantRaxTaken}</b>
-                    <em className="dos-lbl">Казармы</em>
-                    <b>{direRaxTaken}</b>
-                  </span>
-                </div>
-              )}
-
-              {/* FRAMELESS BOTTOM 5v5 HEROES STRIP (no wrapper plate, rotating NW <-> K/D!) */}
+              {/* FRAMELESS BOTTOM 5v5 HEROES STRIP (rotating NW <-> K/D) */}
               {!isCollapsed && (
                 <div className="dota-heroes-frameless" onClick={onTogglePlayers}>
                   <div className="dhe-side dhe-side--radiant">
@@ -1174,7 +1181,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
           )}
         </div>
 
-        {/* LAYER 2: DETAILED 5v5 HERO ROSTER WITH ITEMS (fast GPU fade/slide, zero wrapper lag!) */}
+        {/* LAYER 2: DETAILED 5v5 HERO ROSTER WITH ITEMS */}
         <div
           className={`m-view-layer m-view-layer--players${
             isRosterOpen ? ' is-shown' : ' is-hidden'
@@ -1276,6 +1283,47 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
             />
           </button>
         )}
+      </div>
+
+      {/* SEPARATE BOTTOM OBJECTIVES PLATE (Towers, Roshan & Barracks — outside main card!) */}
+      <div
+        className={`dota-objectives-dock${isCollapsed ? ' is-collapsed' : ''}`}
+        onClick={() => onOpenMedia('2d')}
+        role="button"
+        tabIndex={0}
+        aria-hidden={isCollapsed}
+        title="Открыть 2D-карту башен, казарм и Рошана"
+      >
+        <div className="dod-side dod-side--l">
+          <span className="dod-stat" title="Снесённые башни врага">
+            <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+            <b>{state.towers.radiant}</b>
+          </span>
+          <i className="dod-dot" />
+          <span className="dod-stat" title="Снесённые стороны казарм">
+            <em>Казармы</em>
+            <b>{radiantRaxTaken}</b>
+          </span>
+        </div>
+
+        <div
+          className={`dod-roshan${state.roshanStatus === 'alive' ? ' is-alive' : ''}`}
+        >
+          <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
+          <span>{roshanText}</span>
+        </div>
+
+        <div className="dod-side dod-side--r">
+          <span className="dod-stat" title="Снесённые стороны казарм">
+            <b>{direRaxTaken}</b>
+            <em>Казармы</em>
+          </span>
+          <i className="dod-dot" />
+          <span className="dod-stat" title="Снесённые башни врага">
+            <b>{state.towers.dire}</b>
+            <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+          </span>
+        </div>
       </div>
     </div>
   );
