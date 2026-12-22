@@ -110,9 +110,17 @@ img { display: block; }
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, rgba(16, 18, 26, 0.48) 0%, rgba(16, 18, 26, 0.72) 68%, #101218 100%),
-    var(--header-bg) center / cover no-repeat;
+  background: var(--header-bg) center 20% / cover no-repeat;
+  filter: grayscale(1) brightness(0.5);
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+}
+.app-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.35) 0%, rgba(16, 18, 24, 0.75) 72%, #101218 100%);
   pointer-events: none;
   z-index: 0;
 }
@@ -217,10 +225,18 @@ img { display: block; }
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(18, 22, 34, 0.42) 0%, rgba(14, 17, 26, 0.86) 100%),
-    var(--card-bg) center / cover no-repeat;
+  background: var(--card-bg) center 25% / cover no-repeat;
+  filter: grayscale(1) brightness(0.45);
+  opacity: 0.2;
   z-index: 0;
+}
+.m-card--morph::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 38%, rgba(22, 26, 36, 0.45) 0%, rgba(14, 16, 22, 0.88) 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 .m-card--morph.is-expanded { height: 282px; }
 .m-card--morph.is-collapsed { height: 66px; cursor: pointer; }
