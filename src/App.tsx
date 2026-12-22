@@ -130,7 +130,7 @@ export default function App() {
   const beginGesture = (x: number, y: number, target: EventTarget | null) => {
     if (
       target instanceof Element &&
-      target.closest('.radar-vector-box, .dota-nw-bg-stage.is-zoomed, .dota-nw-zoom-bar, .dota-kill-node')
+      target.closest('.radar-vector-box, .dota-nw-bg-stage, .dota-nw-zoom-bar, .dota-kill-node')
     ) {
       return;
     }
