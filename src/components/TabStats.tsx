@@ -110,12 +110,12 @@ export const TabStats: React.FC<TabStatsProps> = ({
                   <rect x="0" y={MID_Y} width={W} height={H - MID_Y} />
                 </clipPath>
                 <linearGradient id="grad-rad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8FE33D" stopOpacity="0.46" />
-                  <stop offset="100%" stopColor="#8FE33D" stopOpacity="0.04" />
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.03" />
                 </linearGradient>
                 <linearGradient id="grad-dire" x1="0" y1="1" x2="0" y2="0">
-                  <stop offset="0%" stopColor="#F6465D" stopOpacity="0.46" />
-                  <stop offset="100%" stopColor="#F6465D" stopOpacity="0.04" />
+                  <stop offset="0%" stopColor="#FFBE3B" stopOpacity="0.36" />
+                  <stop offset="100%" stopColor="#FFBE3B" stopOpacity="0.03" />
                 </linearGradient>
               </defs>
 
@@ -129,8 +129,8 @@ export const TabStats: React.FC<TabStatsProps> = ({
               <path d={areaD} fill="url(#grad-dire)" clipPath="url(#clip-dire-below)" />
 
               {/* Dual-color strokes */}
-              <path d={lineD} fill="none" stroke="#8FE33D" strokeWidth="2.2" clipPath="url(#clip-radiant-above)" />
-              <path d={lineD} fill="none" stroke="#F6465D" strokeWidth="2.2" clipPath="url(#clip-dire-below)" />
+              <path d={lineD} fill="none" stroke="#FFFFFF" strokeWidth="2.2" clipPath="url(#clip-radiant-above)" />
+              <path d={lineD} fill="none" stroke="#FFBE3B" strokeWidth="2.2" clipPath="url(#clip-dire-below)" />
 
               {/* Event points */}
               {coords.map((pt, idx) =>
@@ -144,7 +144,7 @@ export const TabStats: React.FC<TabStatsProps> = ({
                       cx={pt.x}
                       cy={pt.y}
                       r={activePointIdx === idx ? 5.5 : 4}
-                      fill={pt.event.side === 'radiant' ? '#8FE33D' : '#F6465D'}
+                      fill={pt.event.side === 'radiant' ? '#FFFFFF' : '#FFBE3B'}
                       stroke="#141822"
                       strokeWidth="1.5"
                     />
@@ -158,8 +158,8 @@ export const TabStats: React.FC<TabStatsProps> = ({
                   cx={coords[coords.length - 1].x}
                   cy={coords[coords.length - 1].y}
                   r="3.8"
-                  fill={latestVal >= 0 ? '#8FE33D' : '#F6465D'}
-                  stroke="#fff"
+                  fill={latestVal >= 0 ? '#FFFFFF' : '#FFBE3B'}
+                  stroke="#141822"
                   strokeWidth="1.4"
                 />
               )}
