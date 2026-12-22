@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DOTA_BG, ITEM_ICONS, ITEM_LABELS, TEAMS } from '../data/dotaData';
 import { fmtGameTime, fmtGold } from '../hooks/useDotaSimulation';
 import type {
@@ -30,20 +30,7 @@ const LANES: { key: 'top' | 'mid' | 'bot'; label: string }[] = [
   { key: 'bot', label: 'BOT' },
 ];
 
-// Bottom objectives plate silhouette matching BetBoom SocialPullHandle concave S-curve ears
-const BOTTOM_EAR_STROKE_D =
-  'M 0 50 C 9 50, 12 36, 15 21 C 18 7, 23 1, 33 1 H 311 C 321 1, 326 7, 329 21 C 332 36, 335 50, 344 50';
-
-const GW = 376;
-const GH = 238;
-const X_CENTER = GW / 2; // 188 — exact horizontal center
-const X_GRID_LEFT = 56; // grid starts right after the left Y-axis legend
-const X_GRID_RIGHT = GW - 34; // grid stops neatly before the right ear
-const Y_TOP = 64; // +scaleK line (below header & feed)
-const Y_BOT = 164; // -scaleK line (above time legend & bottom ear)
-const Y_MID = (Y_TOP + Y_BOT) / 2; // 114
-const Y_HALF = (Y_BOT - Y_TOP) / 2; // 50
-const PX_PER_MIN = 11.5; // smooth scrollable density
+const PX_PER_MIN = 11.5;
 
 export const TabOverview: React.FC<TabOverviewProps> = ({
   state,
@@ -63,6 +50,56 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
   const radiantNW = state.players.radiant.reduce((sum, p) => sum + p.netWorth, 0);
   const direNW = state.players.dire.reduce((sum, p) => sum + p.netWorth, 0);
+
+  // Measure real 1:1 CSS pixel size of the card so SVG ears, strokes & blurred backdrop NEVER diverge
+  const macroLayerRef = useRef<HTMLDivElement>(null);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 375, h: 236 });
+
+  useLayoutEffect(() => {
+    const el = macroLayerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 120 && h > 120) {
+        setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const W = stageSize.w;
+  const H = stageSize.h;
+  const X_CENTER = W / 2;
+  const Y_TOP = 64; // +scaleK line (strictly below top header & feed)
+  const Y_BOT = H - 72; // -scaleK line (strictly above time legend & bottom ear)
+  const Y_MID = (Y_TOP + Y_BOT) / 2;
+  const Y_HALF = (Y_BOT - Y_TOP) / 2;
+
+  // Exact BetBoom SocialPullHandle geometry in 1:1 CSS pixels for Left Ear, Right Ear, and Bottom Ear
+  const earW = 29;
+  const earH = 74;
+  const earY = Math.round(H * 0.47 - earH / 2);
+  const sy = earH / 80;
+  const sx = earW / 30;
+
+  const leftEarCurve = `M 0 ${earY} C 0 ${(earY + 6.667 * sy).toFixed(2)}, ${(14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${earW} ${(earY + 24.167 * sy).toFixed(2)}, ${earW} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${earW} ${(earY + 56.667 * sy).toFixed(2)}, ${(27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, 0 ${(earY + 73.333 * sy).toFixed(2)}, 0 ${earY + earH}`;
+  const leftEarFillD = `${leftEarCurve} Z`;
+
+  const rightEarCurve = `M ${W} ${earY} C ${W} ${(earY + 6.667 * sy).toFixed(2)}, ${(W - 14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(W - 27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 24.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${W - earW} ${(earY + 56.667 * sy).toFixed(2)}, ${(W - 27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(W - 14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, ${W} ${(earY + 73.333 * sy).toFixed(2)}, ${W} ${earY + earH}`;
+  const rightEarFillD = `${rightEarCurve} Z`;
+
+  const botMargin = 14;
+  const bx0 = botMargin;
+  const bx1 = W - botMargin;
+  const botH = 50;
+  const by1 = H;
+  const by0 = H - botH + 0.5;
+  const bottomEarCurve = `M ${bx0} ${by1} C ${bx0 + 9} ${by1}, ${bx0 + 12} ${by1 - 14}, ${bx0 + 15} ${by1 - 29} C ${bx0 + 18} ${by0 + 6}, ${bx0 + 23} ${by0}, ${bx0 + 33} ${by0} H ${bx1 - 33} C ${bx1 - 23} ${by0}, ${bx1 - 18} ${by0 + 6}, ${bx1 - 15} ${by1 - 29} C ${bx1 - 12} ${by1 - 14}, ${bx1 - 9} ${by1}, ${bx1} ${by1}`;
+  const bottomEarFillD = `${bottomEarCurve} Z`;
 
   // Horizontal timeline scroll state (null = locked to live NOW at x=50%)
   const [scrubMin, setScrubMin] = useState<number | null>(null);
@@ -155,37 +192,36 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     minute: p.minute,
   }));
 
-  const buildChartPath = () => {
-    if (gCoords.length < 2) return '';
-    return gCoords
-      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-      .join(' ');
-  };
+  const lineD =
+    gCoords.length >= 2
+      ? gCoords
+          .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+          .join(' ')
+      : '';
 
-  const lineD = buildChartPath();
   const areaD =
     gCoords.length >= 2
       ? `${lineD} L ${gCoords[gCoords.length - 1].x.toFixed(1)} ${Y_MID} L ${gCoords[0].x.toFixed(1)} ${Y_MID} Z`
       : '';
 
   const centerY = yOfGold(centerGold);
-  const centerYPct = (centerY / GH) * 100;
+  const centerYPct = (centerY / H) * 100;
   const liveX = xOfMin(liveMin);
 
-  // Horizontal grid lines strictly within the graph frame (+scaleK down to -scaleK)
+  // Horizontal grid lines strictly within [Y_TOP..Y_BOT], extending full width under BOTH left & right ears!
   const hGridSteps = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
 
-  // Vertical time grid lines (every 2.5 min) strictly inside [X_GRID_LEFT, X_GRID_RIGHT]
+  // Vertical time grid lines (every 2.5 min) across full width so they also tuck under left & right ears
   const minVisibleMin = Math.floor((centerMin - X_CENTER / PX_PER_MIN) / 2.5) * 2.5 - 2.5;
   const maxVisibleMin = Math.ceil((centerMin + X_CENTER / PX_PER_MIN) / 2.5) * 2.5 + 2.5;
   const vGridLines: { m: number; x: number; major: boolean }[] = [];
   for (let m = Math.max(0, minVisibleMin); m <= maxVisibleMin; m += 2.5) {
     const x = xOfMin(m);
-    if (x >= X_GRID_LEFT && x <= X_GRID_RIGHT) {
+    if (x >= 0 && x <= W) {
       vGridLines.push({ m, x, major: Math.abs(m % 5) < 0.01 });
     }
   }
-  const timeTicks = vGridLines.filter((t) => t.major && t.x >= X_GRID_LEFT + 4 && t.x <= X_GRID_RIGHT - 4);
+  const timeTicks = vGridLines.filter((t) => t.major && t.x >= 34 && t.x <= W - 34);
 
   // Horizontal drag & wheel pan handlers for the Net Worth chart
   const handleChartPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -264,6 +300,74 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     { label: `+${scaleK}K`, y: Y_BOT, isZero: false },
   ];
 
+  // Reusable chart scene renderer: rendered ONCE sharp, and ONCE inside #ov-all-ears-clip with real SVG Gaussian blur!
+  const renderChartScene = (forBlurPass: boolean) => (
+    <>
+      {hGridSteps.map((step) => {
+        const y = Y_MID - step * Y_HALF;
+        const isZero = step === 0;
+        const isMajor = !isZero && Math.abs((step * 2) % 1) < 0.01;
+        return (
+          <line
+            key={`h-${step}`}
+            x1={0}
+            y1={y}
+            x2={W}
+            y2={y}
+            className={
+              isZero
+                ? 'ov-nw-zero'
+                : isMajor
+                  ? 'ov-nw-hgrid ov-nw-hgrid--major'
+                  : 'ov-nw-hgrid'
+            }
+          />
+        );
+      })}
+
+      {vGridLines.map((vl) => (
+        <line
+          key={`v-${vl.m}`}
+          x1={vl.x}
+          y1={Y_TOP}
+          x2={vl.x}
+          y2={Y_BOT}
+          className={vl.major ? 'ov-nw-vgrid ov-nw-vgrid--major' : 'ov-nw-vgrid'}
+        />
+      ))}
+
+      {!forBlurPass && isScrubbed && liveX >= 0 && liveX <= W && (
+        <line x1={liveX} y1={Y_TOP} x2={liveX} y2={Y_BOT} className="ov-nw-live-marker" />
+      )}
+
+      {!forBlurPass && (
+        <line x1={X_CENTER} y1={Y_TOP} x2={X_CENTER} y2={Y_BOT} className="ov-nw-now-line" />
+      )}
+
+      <path d={areaD} fill="url(#ov-grad-top)" clipPath="url(#ov-clip-top)" />
+      <path d={areaD} fill="url(#ov-grad-bot)" clipPath="url(#ov-clip-bot)" />
+
+      <path
+        d={lineD}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={forBlurPass ? 4.4 : 1.9}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        clipPath="url(#ov-clip-top)"
+      />
+      <path
+        d={lineD}
+        fill="none"
+        stroke="#FFBE3B"
+        strokeWidth={forBlurPass ? 4.4 : 1.9}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        clipPath="url(#ov-clip-bot)"
+      />
+    </>
+  );
+
   return (
     <div
       className={`stage-slot stage-overview${expandedPlayers && !isCollapsed ? ' is-expanded' : ''}${
@@ -282,6 +386,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
         {/* LAYER 1: MACRO OVERVIEW / DRAFT / SCROLL-COLLAPSED */}
         <div
+          ref={macroLayerRef}
           className={`m-view-layer m-view-layer--macro${
             expandedPlayers && !isCollapsed ? ' is-hidden' : ' is-shown'
           }${isCollapsed ? ' is-collapsed' : ''}`}
@@ -353,9 +458,9 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               </div>
             </div>
           ) : (
-            /* FULL-BLEED SCROLLABLE NET WORTH GRAPH BG + FROSTED SIDE EARS + EAR-SHAPED BOTTOM OBJECTIVES */
+            /* FULL-BLEED SCROLLABLE NET WORTH GRAPH BG + SVG-BLURRED EARS + UNIFIED BOTTOM OBJECTIVES EAR */
             <>
-              {/* #1 PRIORITY: FULL-BLEED SCROLLABLE NET WORTH BACKGROUND (fills entire card behind ears!) */}
+              {/* #1 PRIORITY: 1:1 PIXEL SVG STAGE (sharp chart + true feGaussianBlur inside all 3 ears!) */}
               <div
                 className={`dota-nw-bg-stage${isPanning ? ' is-panning' : ''}`}
                 onPointerDown={handleChartPointerDown}
@@ -366,19 +471,31 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 onDoubleClick={() => setScrubMin(null)}
                 title="Потяните влево/вправо, чтобы проскроллить график по времени"
               >
-                {/* Full-card SVG dense thin grid + smooth Net Worth curve */}
-                <svg
-                  viewBox={`0 0 ${GW} ${GH}`}
-                  className="dota-nw-bg-svg"
-                  preserveAspectRatio="none"
-                >
+                <svg viewBox={`0 0 ${W} ${H}`} className="dota-nw-bg-svg">
                   <defs>
                     <clipPath id="ov-clip-top">
-                      <rect x="0" y="0" width={GW} height={Y_MID} />
+                      <rect x="0" y="0" width={W} height={Y_MID} />
                     </clipPath>
                     <clipPath id="ov-clip-bot">
-                      <rect x="0" y={Y_MID} width={GW} height={GH - Y_MID} />
+                      <rect x="0" y={Y_MID} width={W} height={H - Y_MID} />
                     </clipPath>
+                    {/* Exact 1:1 pixel clip of Left Ear + Right Ear + Bottom Objectives Ear */}
+                    <clipPath id="ov-all-ears-clip">
+                      <path d={leftEarFillD} />
+                      <path d={rightEarFillD} />
+                      <path d={bottomEarFillD} />
+                    </clipPath>
+                    {/* True GPU/SVG Gaussian Blur filter for frosted glass ears */}
+                    <filter
+                      id="ov-ear-blur"
+                      filterUnits="userSpaceOnUse"
+                      x="0"
+                      y="0"
+                      width={W}
+                      height={H}
+                    >
+                      <feGaussianBlur stdDeviation="4.5" />
+                    </filter>
                     <linearGradient id="ov-grad-top" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
                       <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.01" />
@@ -389,99 +506,31 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     </linearGradient>
                   </defs>
 
-                  {/* Subtle dashed horizontal grid lines — strictly from legend to right edge within graph bounds */}
-                  {hGridSteps.map((step) => {
-                    const y = Y_MID - step * Y_HALF;
-                    const isZero = step === 0;
-                    const isMajor = !isZero && Math.abs((step * 2) % 1) < 0.01;
-                    return (
-                      <line
-                        key={`h-${step}`}
-                        x1={X_GRID_LEFT}
-                        y1={y}
-                        x2={X_GRID_RIGHT}
-                        y2={y}
-                        className={
-                          isZero
-                            ? 'ov-nw-zero'
-                            : isMajor
-                              ? 'ov-nw-hgrid ov-nw-hgrid--major'
-                              : 'ov-nw-hgrid'
-                        }
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    );
-                  })}
+                  {/* PASS 1: Sharp live chart & scoped dashed grid */}
+                  <g>{renderChartScene(false)}</g>
 
-                  {/* Subtle vertical time grid lines — strictly within graph bounds [Y_TOP..Y_BOT] */}
-                  {vGridLines.map((vl) => (
-                    <line
-                      key={`v-${vl.m}`}
-                      x1={vl.x}
-                      y1={Y_TOP}
-                      x2={vl.x}
-                      y2={Y_BOT}
-                      className={vl.major ? 'ov-nw-vgrid ov-nw-vgrid--major' : 'ov-nw-vgrid'}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  ))}
+                  {/* PASS 2: Frosted Glass Ears (100% occludes sharp line + renders true Gaussian-blurred curve/grid + white glass sheen!) */}
+                  <g clipPath="url(#ov-all-ears-clip)">
+                    <rect x="0" y="0" width={W} height={H} fill="#151822" />
+                    <g filter="url(#ov-ear-blur)">
+                      {renderChartScene(true)}
+                    </g>
+                    <rect x="0" y="0" width={W} height={H} fill="rgba(255, 255, 255, 0.085)" />
+                  </g>
 
-                  {/* Subtle NOW marker if scrolled away from live */}
-                  {isScrubbed && liveX >= X_GRID_LEFT && liveX <= X_GRID_RIGHT && (
-                    <line
-                      x1={liveX}
-                      y1={Y_TOP}
-                      x2={liveX}
-                      y2={Y_BOT}
-                      className="ov-nw-live-marker"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
-
-                  {/* Centered playhead vertical hairline strictly inside graph frame */}
-                  <line
-                    x1={X_CENTER}
-                    y1={Y_TOP}
-                    x2={X_CENTER}
-                    y2={Y_BOT}
-                    className="ov-nw-now-line"
-                    vectorEffect="non-scaling-stroke"
-                  />
-
-                  {/* Area fills */}
-                  <path d={areaD} fill="url(#ov-grad-top)" clipPath="url(#ov-clip-top)" />
-                  <path d={areaD} fill="url(#ov-grad-bot)" clipPath="url(#ov-clip-bot)" />
-
-                  {/* Live telemetry curve */}
-                  <path
-                    d={lineD}
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="1.9"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                    clipPath="url(#ov-clip-top)"
-                  />
-                  <path
-                    d={lineD}
-                    fill="none"
-                    stroke="#FFBE3B"
-                    strokeWidth="1.9"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                    clipPath="url(#ov-clip-bot)"
-                  />
+                  {/* PASS 3: Exact 1:1 matching 1px specular borders on all 3 ears (ZERO divergence possible!) */}
+                  <path d={leftEarCurve} className="ov-ear-stroke" />
+                  <path d={rightEarCurve} className="ov-ear-stroke" />
+                  <path d={bottomEarCurve} className="ov-ear-stroke" />
                 </svg>
 
-                {/* Left dense Y-axis Net Worth gap scale legend */}
+                {/* Left Y-axis Net Worth gap scale legend — moved right up next to left ear! */}
                 <div className="dota-nw-legend" aria-hidden="true">
                   {yLegendItems.map((item, idx) => (
                     <span
                       key={idx}
                       className={item.isZero ? 'is-zero' : undefined}
-                      style={{ top: `${(item.y / GH) * 100}%` }}
+                      style={{ top: `${(item.y / H) * 100}%` }}
                     >
                       {item.label}
                     </span>
@@ -500,9 +549,9 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   aria-hidden="true"
                 />
 
-                {/* Gold Lead pill STICKING directly to the active center point! */}
+                {/* WHITE Net Worth & Minute chip STICKING directly to the centered active point! */}
                 <div
-                  className={`dota-nw-attached-pill is-${activeLeadSide}${isPanning ? ' is-panning' : ''}`}
+                  className={`dota-nw-attached-pill${isPanning ? ' is-panning' : ''}`}
                   style={{ top: `${Math.min(70, Math.max(25, centerYPct))}%` }}
                 >
                   <span className="dota-nw-attached-pill__val">
@@ -511,11 +560,9 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   <span className="dota-nw-attached-pill__team">
                     {TEAMS[activeLeadSide].shortName}
                   </span>
-                  {isScrubbed && (
-                    <span className="dota-nw-attached-pill__min">
-                      {Math.round(centerMin)}&apos;
-                    </span>
-                  )}
+                  <span className="dota-nw-attached-pill__min">
+                    {Math.round(centerMin)}&apos;
+                  </span>
                 </div>
 
                 {/* Snap-back LIVE button when scrolled back in time */}
@@ -545,7 +592,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                         className={`dota-nw-time-tick${isFuture ? ' is-future' : ''}${
                           isNearCenter ? ' is-center' : ''
                         }`}
-                        style={{ left: `${(t.x / GW) * 100}%` }}
+                        style={{ left: `${(t.x / W) * 100}%` }}
                       >
                         {Math.round(t.m)}&apos;
                       </span>
@@ -616,29 +663,15 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 </div>
               </div>
 
-              {/* #2 PRIORITY: BOTTOM EAR-SHAPED FROSTED OBJECTIVES PLATE (matching BetBoom ears!) */}
+              {/* #2 PRIORITY: BOTTOM OBJECTIVES CONTENT OVERLAY (aligned 1:1 to SVG bottom ear!) */}
               <div
                 className="dota-lane-objectives"
+                style={{ left: `${bx0}px`, width: `${bx1 - bx0}px`, height: `${botH}px` }}
                 onClick={() => onOpenMedia('2d')}
                 role="button"
                 tabIndex={0}
                 title="Открыть 2D-карту башен и объектов"
               >
-                {/* Frosted backdrop-blur glass masked to matching concave S-curve ear shape */}
-                <span className="dota-bottom-ear__glass" aria-hidden="true" />
-                <svg
-                  className="dota-bottom-ear__svg"
-                  viewBox="0 0 344 50"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    className="dota-bottom-ear__stroke"
-                    d={BOTTOM_EAR_STROKE_D}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-
                 <div className="dota-lane-objectives__inner">
                   <div className="dota-lanes-col dota-lanes-col--l">
                     {LANES.map((ln) => {
@@ -700,7 +733,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
             </>
           )}
 
-          {/* Left & Right Frosted BetBoom SocialPullHandle Swipe Ears (ON TOP of graph, blurring bg!) */}
+          {/* Left & Right Swipe Ears (aligned 1:1 with SVG frosted-blur ears in live mode, self-rendered in draft) */}
           {!isCollapsed && (
             <>
               <EdgeEarHandle
@@ -709,6 +742,8 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 label="Статистика и график"
                 fxClass={fxClass}
                 fxNonce={state.fxNonce}
+                hideChrome={!isDraft}
+                style={!isDraft ? { top: `${earY}px`, width: `${earW}px`, height: `${earH}px`, left: 0 } : undefined}
                 onClick={() => onOpenStats('chart')}
               />
               <EdgeEarHandle
@@ -717,6 +752,8 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 label="Трансляция и 2D-карта"
                 fxClass={fxClass}
                 fxNonce={state.fxNonce}
+                hideChrome={!isDraft}
+                style={!isDraft ? { top: `${earY}px`, width: `${earW}px`, height: `${earH}px`, right: 0 } : undefined}
                 onClick={() => onOpenMedia('stream')}
               />
             </>

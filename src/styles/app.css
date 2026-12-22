@@ -785,12 +785,16 @@ img { display: block; }
   stroke-dasharray: 2 2;
   stroke-width: 0.9;
 }
+.ov-ear-stroke {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 1;
+}
 
-/* Left dense Y-axis scale legend (+10K / +5K / 0 / +5K / +10K) right-aligned against grid start */
+/* Left Y-axis scale legend (+10K / +5K / 0 / +5K / +10K) moved closer to left ear */
 .dota-nw-legend {
   position: absolute;
-  left: 31px;
-  width: 22px;
+  left: 32px;
   top: 0;
   bottom: 0;
   z-index: 3;
@@ -798,17 +802,17 @@ img { display: block; }
 }
 .dota-nw-legend span {
   position: absolute;
-  right: 0;
+  left: 0;
   transform: translateY(-50%);
   font-size: 7.5px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.36);
+  color: rgba(255, 255, 255, 0.42);
   line-height: 1;
-  text-align: right;
+  text-align: left;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(10, 11, 16, 0.95);
+  text-shadow: 0 1px 4px rgba(10, 11, 16, 0.98), 0 0 6px rgba(10, 11, 16, 0.9);
 }
-.dota-nw-legend span.is-zero { color: rgba(255, 255, 255, 0.24); }
+.dota-nw-legend span.is-zero { color: rgba(255, 255, 255, 0.28); }
 
 /* Crisp circular live point at exact horizontal center x=50% */
 .dota-nw-live-dot {
@@ -831,10 +835,10 @@ img { display: block; }
   box-shadow: 0 0 0 4px rgba(255, 190, 59, 0.24);
 }
 .dota-nw-live-dot.is-scrubbed {
-  box-shadow: 0 0 0 5px rgba(255, 190, 59, 0.26);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.26);
 }
 
-/* Active Net Worth Lead Pill STICKING directly to the centered active point */
+/* WHITE Net Worth & Minute Chip STICKING directly to the centered active point */
 .dota-nw-attached-pill {
   position: absolute;
   left: calc(50% + 9px);
@@ -843,9 +847,9 @@ img { display: block; }
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(255, 190, 59, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   color: #14161d;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -861,7 +865,7 @@ img { display: block; }
   top: 50%;
   width: 6px;
   height: 6px;
-  background: rgba(255, 190, 59, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   transform: translateY(-50%) rotate(45deg);
   border-radius: 1px;
 }
@@ -881,8 +885,8 @@ img { display: block; }
   font-weight: 700;
   padding-left: 4px;
   margin-left: 1px;
-  border-left: 1px solid rgba(20, 22, 29, 0.25);
-  opacity: 0.78;
+  border-left: 1px solid rgba(20, 22, 29, 0.2);
+  opacity: 0.62;
   line-height: 1;
 }
 
@@ -952,39 +956,12 @@ img { display: block; }
 }
 .dota-nw-feed-float .m-kf-hero { width: 11px; height: 11px; }
 
-/* #2 PRIORITY: BOTTOM EAR-SHAPED FROSTED OBJECTIVES PLATE (matching BetBoom SocialPullHandle ears!) */
+/* #2 PRIORITY: BOTTOM OBJECTIVES CONTENT OVERLAY (aligned 1:1 with SVG frosted bottom ear!) */
 .dota-lane-objectives {
   position: absolute;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  bottom: -1px;
-  width: 344px;
-  max-width: calc(100% - 14px);
-  height: 50px;
+  bottom: 0;
   z-index: 8;
   cursor: pointer;
-}
-.dota-bottom-ear__glass {
-  position: absolute;
-  inset: 0;
-  background: rgba(22, 26, 36, 0.58);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  clip-path: path('M 0 50 C 9 50 12 36 15 21 C 18 7 23 1 33 1 H 311 C 321 1 326 7 329 21 C 332 36 335 50 344 50 Z');
-  pointer-events: none;
-}
-.dota-bottom-ear__svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.dota-bottom-ear__stroke {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.2);
-  stroke-width: 1;
 }
 .dota-lane-objectives__inner {
   position: relative;
@@ -1192,7 +1169,7 @@ img { display: block; }
 }
 .dota-draft-ban img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ==================== SOCIAL PULL HANDLE EARS (ON TOP, FROSTED BLUR) ==================== */
+/* ==================== SOCIAL PULL HANDLE EARS ==================== */
 .ear-handle {
   position: absolute;
   top: 75px;
@@ -1204,18 +1181,6 @@ img { display: block; }
 }
 .ear-handle--left { left: -1px; }
 .ear-handle--right { right: -1px; }
-.ear-handle__glass {
-  position: absolute;
-  inset: 0;
-  background: rgba(18, 21, 30, 0.66);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-  clip-path: path('M 0 0 C 0 6.17 14 13.10 21 15.42 C 27 17.73 30 22.35 30 27.75 V 47.79 C 30 52.42 27 57.81 21 60.13 C 14 62.44 0 67.83 0 74 Z');
-  pointer-events: none;
-}
-.ear-handle--right .ear-handle__glass {
-  clip-path: path('M 30 0 C 30 6.17 16 13.10 9 15.42 C 3 17.73 0 22.35 0 27.75 V 47.79 C 0 52.42 3 57.81 9 60.13 C 16 62.44 30 67.83 30 74 Z');
-}
 .ear-handle__svg {
   position: absolute;
   inset: 0;
@@ -1224,6 +1189,7 @@ img { display: block; }
   pointer-events: none;
 }
 .ear-handle--right .ear-handle__svg { transform: scaleX(-1); }
+.ear-handle__fill { fill: rgba(255, 255, 255, 0.11); }
 .ear-handle__stroke { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 1; }
 .ear-handle__inner {
   position: relative;
