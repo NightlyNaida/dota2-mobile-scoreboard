@@ -11,7 +11,6 @@ import type {
 } from '../types/dota';
 import { asset, cssAsset } from '../utils/asset';
 import { EdgeEarHandle } from './EdgeEarHandle';
-import { EventFeedChip } from './EventFeedChip';
 
 interface TabOverviewProps {
   state: DotaMatchState;
@@ -102,7 +101,7 @@ function buildSmoothRoundedPath(pts: { x: number; y: number }[]): string {
 
 const RAD_GREEN = '#38D97A';
 const DIRE_RED = '#FF4D5E';
-const BASE_H = 278; // Fixed chart stage height so card height animation causes ZERO ResizeObserver / SVG re-renders!
+const BASE_H = 278;
 
 export const TabOverview: React.FC<TabOverviewProps> = ({
   state,
@@ -117,14 +116,26 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 }) => {
   const isDraft = state.phase === 'draft';
   const isPause = state.phase === 'pause';
-  const latestFeed = state.feed[state.feed.length - 1];
   const pipsCount = seriesFormat === 'bo5' ? 3 : 2;
   const isRosterOpen = expandedPlayers && !isCollapsed;
 
   const radiantNW = state.players.radiant.reduce((sum, p) => sum + p.netWorth, 0);
   const direNW = state.players.dire.reduce((sum, p) => sum + p.netWorth, 0);
 
-  // Auto-rotating Bottom Heroes Bar metric: 'nw' (Net Worth) <-> 'kd' (Kills/Deaths)
+  // Destroyed enemy barracks count per side for compact objectives info
+  const radiantRaxTaken = state.structures.filter(
+    (s) => s.side === 'dire' && s.kind === 'barracks' && !s.alive,
+  ).length;
+  const direRaxTaken = state.structures.filter(
+    (s) => s.side === 'radiant' && s.kind === 'barracks' && !s.alive,
+  ).length;
+
+  const roshanText =
+    state.roshanStatus === 'alive'
+      ? 'Рошан жив'
+      : `Рошан ${fmtGameTime(state.roshanRespawnSec)}`;
+
+  // Auto-rotating Bottom Heroes Strip metric: 'nw' (Net Worth) <-> 'kd' (Kills/Deaths)
   const [heroMetric, setHeroMetric] = useState<'nw' | 'kd'>('nw');
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -133,7 +144,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  // Measure ONLY card width (ignoring height transitions so opening 5v5 is 100% 60/120fps!)
+  // Measure ONLY card width (ignoring height transitions so opening 5v5 has 0 re-renders!)
   const cardRef = useRef<HTMLDivElement>(null);
   const chartStageRef = useRef<HTMLDivElement>(null);
   const [stageW, setStageW] = useState<number>(375);
@@ -159,15 +170,15 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const X_PLOT_RIGHT = W - 34;
   const PLOT_W = Math.max(120, X_PLOT_RIGHT - X_PLOT_LEFT);
 
-  const botPlateH = 58;
-  const Y_TOP = 74; // +scaleK dashed line
-  const Y_KILL_TOP = 65.5; // Top Radiant kills rail
-  const Y_BOT = H - botPlateH - 25; // 195 — -scaleK dashed line
-  const Y_KILL_BOT = Y_BOT + 7.5; // 202.5 — Bottom Dire kills rail
+  const botStripH = 54;
+  const Y_TOP = 75; // +scaleK dashed line (below header + compact Roshan/Objectives strip)
+  const Y_KILL_TOP = 66.5; // Top Radiant kills rail
+  const Y_BOT = H - botStripH - 25; // 199 — -scaleK dashed line
+  const Y_KILL_BOT = Y_BOT + 7.5; // 206.5 — Bottom Dire kills rail
   const Y_MID = (Y_TOP + Y_BOT) / 2;
   const Y_HALF = (Y_BOT - Y_TOP) / 2;
 
-  // Static Left & Right swipe ears geometry (cached once, zero per-frame blur mutation!)
+  // Static Left & Right frosted swipe ears
   const earW = 29;
   const earH = 74;
   const earY = Math.round((Y_TOP + Y_BOT) / 2 - earH / 2);
@@ -180,7 +191,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const rightEarCurve = `M ${W} ${earY} C ${W} ${(earY + 6.667 * sy).toFixed(2)}, ${(W - 14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(W - 27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 24.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${W - earW} ${(earY + 56.667 * sy).toFixed(2)}, ${(W - 27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(W - 14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, ${W} ${(earY + 73.333 * sy).toFixed(2)}, ${W} ${earY + earH}`;
   const rightEarFillD = `${rightEarCurve} Z`;
 
-  // ==================== ZOOM, SCROLL & MAGNETIC CURSOR STATE ====================
+  // ==================== ZOOM (pinch / wheel / double-tap), SCROLL & MAGNETIC CURSOR ====================
   const [zoom, setZoom] = useState<number>(1);
   const [panEndMin, setPanEndMin] = useState<number | null>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -385,7 +396,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     (t) => t.major && t.m <= liveMin + 0.2 && t.x >= X_PLOT_LEFT - 4 && t.x <= X_PLOT_RIGHT + 6,
   );
 
-  // ==================== ZOOM & PAN INTERACTIONS ====================
+  // ==================== ZOOM & PAN INTERACTIONS (gesture-driven, zero overlay buttons) ====================
   const applyZoomAroundMinute = (nextZoomRaw: number, anchorMin: number, anchorRatio: number) => {
     const nextZoom = Math.max(1, Math.min(6, nextZoomRaw));
     if (nextZoom <= 1.02) {
@@ -607,23 +618,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     }
   };
 
-  const stepZoom = (factor: number) => {
-    const centerRatio = isAtLiveEdge ? 1 : 0.5;
-    const anchor = viewStartMin + centerRatio * (viewEndMin - viewStartMin);
-    applyZoomAroundMinute(zoom * factor, anchor, centerRatio);
-  };
-
-  const cycleOrResetZoom = () => {
-    if (isZoomed || cursorMin !== null || snappedKillId !== null) {
-      setZoom(1);
-      setPanEndMin(null);
-      setCursorMin(null);
-      setSnappedKillId(null);
-    } else {
-      applyZoomAroundMinute(2.4, liveMin, 1);
-    }
-  };
-
   const fxClass =
     state.fx === 'roshan'
       ? 'm-fx--roshan'
@@ -729,7 +723,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       >
         <div key={state.fxNonce} className={`m-fx ${fxClass}`} aria-hidden="true" />
 
-        {/* CHART STAGE (fixed 278px height — zero ResizeObserver or SVG recalculation when 5v5 opens!) */}
+        {/* CHART STAGE (full-bleed green/red rounded spline + top/bot kill ticks + magnetic cursor) */}
         {!isDraft && !isCollapsed && (
           <div
             ref={chartStageRef}
@@ -778,10 +772,8 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 </linearGradient>
               </defs>
 
-              {/* PASS 1: Sharp Green/Red Net Worth curve & scoped dashed grid */}
               <g>{renderChartScene(false)}</g>
 
-              {/* PASS 1B: Unnumbered Top (Radiant Green) & Bottom (Dire Red) Kill Ticks */}
               <g className="ov-kill-rails">
                 {visibleKills.map((km) => {
                   const color = km.side === 'radiant' ? RAD_GREEN : DIRE_RED;
@@ -819,7 +811,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 })}
               </g>
 
-              {/* PASS 2: Static Left & Right Frosted Swipe Ears */}
               <g clipPath="url(#ov-side-ears-clip)">
                 <rect x="0" y={earY} width={W} height={earH} fill="#151822" />
                 <g filter="url(#ov-ear-blur)">{renderChartScene(true)}</g>
@@ -830,7 +821,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               <path d={rightEarCurve} className="ov-ear-stroke" />
             </svg>
 
-            {/* Chart HUD overlays */}
             <div className="dota-nw-hud">
               <div className="dota-nw-legend" aria-hidden="true">
                 {yLegendItems.map((item, idx) => (
@@ -842,43 +832,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     {item.label}
                   </span>
                 ))}
-              </div>
-
-              <div className="dota-nw-feed-float">
-                <EventFeedChip entry={latestFeed} />
-              </div>
-
-              <div
-                className={`dota-nw-zoom-bar${isZoomed ? ' is-active' : ''}`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {isZoomed && (
-                  <button
-                    type="button"
-                    className="dnz-btn"
-                    onClick={() => stepZoom(1 / 1.45)}
-                    aria-label="Отдалить график"
-                  >
-                    −
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="dnz-readout"
-                  onClick={cycleOrResetZoom}
-                  title={isZoomed ? 'Сбросить зум (весь матч)' : 'Приблизить таймлайн'}
-                >
-                  {isZoomed ? `${zoom.toFixed(1)}× ↺` : '1×'}
-                </button>
-                <button
-                  type="button"
-                  className="dnz-btn"
-                  onClick={() => stepZoom(1.45)}
-                  aria-label="Приблизить график"
-                >
-                  +
-                </button>
               </div>
 
               <span
@@ -959,7 +912,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
           </div>
         )}
 
-        {/* LAYER 1: MACRO HEADER / DRAFT / SIDE SWIPE EARS */}
+        {/* LAYER 1: MACRO HEADER + COMPACT ROSHAN/OBJECTIVES + FRAMELESS BOTTOM HEROES STRIP */}
         <div
           className={`m-view-layer m-view-layer--macro${
             isRosterOpen ? ' is-hidden' : ' is-shown'
@@ -1032,65 +985,159 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="dota-macro-head">
-              <div className="dmh-team dmh-team--l">
-                <div className="dmh-logo">
-                  <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
-                </div>
-                <div className="dmh-meta">
-                  <div className="dmh-name-row">
-                    <span className="dmh-name">{TEAMS.radiant.name}</span>
+            <>
+              {/* TOP ROW: Teams & Budgets + Clean Kill Score w/ Timer between sides (no icons!) */}
+              <div className="dota-macro-head">
+                <div className="dmh-team dmh-team--l">
+                  <div className="dmh-logo">
+                    <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
                   </div>
-                  <div
-                    className={`dmh-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
-                    onClick={onToggleSeriesFormat}
-                    title="Тап — переключить BO3 / BO5"
-                  >
-                    <b className={`dmh-budget${liveLeadSide === 'radiant' ? ' is-leading' : ''}`}>
-                      {fmtGold(radiantNW)}
-                    </b>
-                    <em className="dmh-sep">·</em>
-                    {Array.from({ length: pipsCount }).map((_, i) => (
-                      <i key={i} className={i < state.series.radiant ? 'is-won' : ''} />
-                    ))}
+                  <div className="dmh-meta">
+                    <div className="dmh-name-row">
+                      <span className="dmh-name">{TEAMS.radiant.name}</span>
+                    </div>
+                    <div
+                      className={`dmh-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      onClick={onToggleSeriesFormat}
+                      title="Тап — переключить BO3 / BO5"
+                    >
+                      <b className={`dmh-budget${liveLeadSide === 'radiant' ? ' is-leading' : ''}`}>
+                        {fmtGold(radiantNW)}
+                      </b>
+                      <em className="dmh-sep">·</em>
+                      {Array.from({ length: pipsCount }).map((_, i) => (
+                        <i key={i} className={i < state.series.radiant ? 'is-won' : ''} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kill score with timer right between them — zero icons! */}
+                <div className="dmh-center">
+                  <div className="dmh-score-timer" title="Счёт по убийствам и время карты">
+                    <b>{state.kills.radiant}</b>
+                    <span className={`dmh-time${isPause ? ' is-pause' : ''}`}>
+                      {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
+                    </span>
+                    <b>{state.kills.dire}</b>
+                  </div>
+                </div>
+
+                <div className="dmh-team dmh-team--r">
+                  <div className="dmh-meta dmh-meta--r">
+                    <div className="dmh-name-row dmh-name-row--r">
+                      <span className="dmh-name">{TEAMS.dire.name}</span>
+                    </div>
+                    <div
+                      className={`dmh-pips dmh-pips--r${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      onClick={onToggleSeriesFormat}
+                    >
+                      {Array.from({ length: pipsCount }).map((_, i) => (
+                        <i key={i} className={i < state.series.dire ? 'is-won' : ''} />
+                      ))}
+                      <em className="dmh-sep">·</em>
+                      <b className={`dmh-budget${liveLeadSide === 'dire' ? ' is-leading' : ''}`}>
+                        {fmtGold(direNW)}
+                      </b>
+                    </div>
+                  </div>
+                  <div className="dmh-logo">
+                    <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
                   </div>
                 </div>
               </div>
 
-              <div className="dmh-center">
-                <div className="dmh-kills" title="Убийства на текущей карте">
-                  <b>{state.kills.radiant}</b>
-                  <img src={asset('assets/dota/icons/swords.svg')} alt="" />
-                  <b>{state.kills.dire}</b>
-                </div>
-                <div className={`dmh-time${isPause ? ' is-pause' : ''}`}>
-                  {isPause ? 'Пауза' : `${fmtGameTime(state.gameTimeSec)}`}
-                </div>
-              </div>
+              {/* SUB-ROW: Compact Roshan + Objectives Info (Towers & Barracks) */}
+              {!isCollapsed && (
+                <div
+                  className="dota-obj-strip"
+                  onClick={() => onOpenMedia('2d')}
+                  role="button"
+                  tabIndex={0}
+                  title="Открыть 2D-карту объектов и Рошана"
+                >
+                  <span className="dos-item" title="Снесённые башни">
+                    <b>{state.towers.radiant}</b>
+                    <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+                    <b>{state.towers.dire}</b>
+                  </span>
 
-              <div className="dmh-team dmh-team--r">
-                <div className="dmh-meta dmh-meta--r">
-                  <div className="dmh-name-row dmh-name-row--r">
-                    <span className="dmh-name">{TEAMS.dire.name}</span>
-                  </div>
-                  <div
-                    className={`dmh-pips dmh-pips--r${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
-                    onClick={onToggleSeriesFormat}
+                  <span
+                    className={`dos-item dos-rosh${
+                      state.roshanStatus === 'alive' ? ' is-alive' : ''
+                    }`}
                   >
-                    {Array.from({ length: pipsCount }).map((_, i) => (
-                      <i key={i} className={i < state.series.dire ? 'is-won' : ''} />
-                    ))}
-                    <em className="dmh-sep">·</em>
-                    <b className={`dmh-budget${liveLeadSide === 'dire' ? ' is-leading' : ''}`}>
-                      {fmtGold(direNW)}
-                    </b>
+                    <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
+                    <span>{roshanText}</span>
+                  </span>
+
+                  <span className="dos-item" title="Снесённые линии казарм">
+                    <b>{radiantRaxTaken}</b>
+                    <em className="dos-lbl">Казармы</em>
+                    <b>{direRaxTaken}</b>
+                  </span>
+                </div>
+              )}
+
+              {/* FRAMELESS BOTTOM 5v5 HEROES STRIP (no wrapper plate, rotating NW <-> K/D!) */}
+              {!isCollapsed && (
+                <div className="dota-heroes-frameless" onClick={onTogglePlayers}>
+                  <div className="dhe-side dhe-side--radiant">
+                    {state.players.radiant.map((p, idx) => {
+                      const dead = p.respawnSec > 0 || p.hp <= 0;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`dhe-hero${dead ? ' is-dead' : ''}`}
+                          style={{ ['--stagger' as string]: `${idx * 26}ms` }}
+                        >
+                          <div className="dhe-avatar">
+                            <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
+                            {dead && <em className="dhe-respawn">{p.respawnSec}</em>}
+                          </div>
+                          <div className={`dhe-metric is-${heroMetric}`}>
+                            <span className="dhe-val dhe-val--nw">{fmtGold(p.netWorth)}</span>
+                            <span className="dhe-val dhe-val--kd">
+                              {p.kills}
+                              <i>/</i>
+                              {p.deaths}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="dhe-center-gap" aria-hidden="true" />
+
+                  <div className="dhe-side dhe-side--dire">
+                    {state.players.dire.map((p, idx) => {
+                      const dead = p.respawnSec > 0 || p.hp <= 0;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`dhe-hero${dead ? ' is-dead' : ''}`}
+                          style={{ ['--stagger' as string]: `${(idx + 5) * 26}ms` }}
+                        >
+                          <div className="dhe-avatar">
+                            <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
+                            {dead && <em className="dhe-respawn">{p.respawnSec}</em>}
+                          </div>
+                          <div className={`dhe-metric is-${heroMetric}`}>
+                            <span className="dhe-val dhe-val--nw">{fmtGold(p.netWorth)}</span>
+                            <span className="dhe-val dhe-val--kd">
+                              {p.kills}
+                              <i>/</i>
+                              {p.deaths}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-                <div className="dmh-logo">
-                  <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
-                </div>
-              </div>
-            </div>
+              )}
+            </>
           )}
 
           {!isCollapsed && (
@@ -1127,172 +1174,107 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
           )}
         </div>
 
-        {/* PURE GPU-ACCELERATED ROUNDED BOTTOM PLATE (snug to parent frame, expands at 120fps into Detailed 5v5!) */}
-        {!isCollapsed && (!isDraft || isRosterOpen) && (
-          <div
-            className={`dota-bottom-plate${isRosterOpen ? ' is-expanded' : ''}`}
-            onClick={!isRosterOpen ? onTogglePlayers : undefined}
-          >
-            {/* Compact 5v5 Heroes Strip (rotating NW <-> K/D) */}
-            <div
-              className={`dota-heroes-strip${isRosterOpen ? ' is-hidden' : ''}`}
-              aria-hidden={isRosterOpen}
-            >
-              <div className="dhe-side dhe-side--radiant">
-                {state.players.radiant.map((p, idx) => {
-                  const dead = p.respawnSec > 0 || p.hp <= 0;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`dhe-hero${dead ? ' is-dead' : ''}`}
-                      style={{ ['--stagger' as string]: `${idx * 26}ms` }}
-                    >
-                      <div className="dhe-avatar">
-                        <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
-                        {dead && <em className="dhe-respawn">{p.respawnSec}</em>}
-                      </div>
-                      <div className={`dhe-metric is-${heroMetric}`}>
-                        <span className="dhe-val dhe-val--nw">{fmtGold(p.netWorth)}</span>
-                        <span className="dhe-val dhe-val--kd">
-                          {p.kills}
-                          <i>/</i>
-                          {p.deaths}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="dhe-center-gap" aria-hidden="true" />
-
-              <div className="dhe-side dhe-side--dire">
-                {state.players.dire.map((p, idx) => {
-                  const dead = p.respawnSec > 0 || p.hp <= 0;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`dhe-hero${dead ? ' is-dead' : ''}`}
-                      style={{ ['--stagger' as string]: `${(idx + 5) * 26}ms` }}
-                    >
-                      <div className="dhe-avatar">
-                        <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
-                        {dead && <em className="dhe-respawn">{p.respawnSec}</em>}
-                      </div>
-                      <div className={`dhe-metric is-${heroMetric}`}>
-                        <span className="dhe-val dhe-val--nw">{fmtGold(p.netWorth)}</span>
-                        <span className="dhe-val dhe-val--kd">
-                          {p.kills}
-                          <i>/</i>
-                          {p.deaths}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+        {/* LAYER 2: DETAILED 5v5 HERO ROSTER WITH ITEMS (fast GPU fade/slide, zero wrapper lag!) */}
+        <div
+          className={`m-view-layer m-view-layer--players${
+            isRosterOpen ? ' is-shown' : ' is-hidden'
+          }`}
+          aria-hidden={!isRosterOpen}
+        >
+          <div className="m-compact-head">
+            <div className="m-ch-team m-ch-team--l">
+              <img src={asset(TEAMS.radiant.logo)} alt="" />
+              <span>{TEAMS.radiant.shortName}</span>
             </div>
-
-            {/* Expanded Detailed 5v5 Roster inside the same rounded glass plate */}
-            <div
-              className={`dota-roster-expanded${isRosterOpen ? ' is-shown' : ''}`}
-              aria-hidden={!isRosterOpen}
-            >
-              <div className="m-compact-head">
-                <div className="m-ch-team m-ch-team--l">
-                  <img src={asset(TEAMS.radiant.logo)} alt="" />
-                  <span>{TEAMS.radiant.shortName}</span>
-                </div>
-                <div className="m-ch-score">
-                  <b className="is-radiant">{state.kills.radiant}</b>
-                  <span className="m-ch-timer">
-                    <img src={asset('assets/status-timer.svg')} alt="" />
-                    <span className="m-chip-lbl">{fmtGameTime(state.gameTimeSec)}</span>
-                  </span>
-                  <b className="is-dire">{state.kills.dire}</b>
-                </div>
-                <div className="m-ch-team m-ch-team--r">
-                  <span>{TEAMS.dire.shortName}</span>
-                  <img src={asset(TEAMS.dire.logo)} alt="" />
-                </div>
-              </div>
-
-              <div className="m-rosters-grid">
-                {(['radiant', 'dire'] as Side[]).map((side) => (
-                  <div key={side} className="m-roster-col">
-                    {state.players[side].map((p) => {
-                      const isDead = p.respawnSec > 0 || p.hp <= 0;
-                      return (
-                        <div
-                          key={p.id}
-                          className={`d-player d-player--${side}${isDead ? ' is-dead' : ''}`}
-                        >
-                          <div className="d-player__hp">
-                            <div
-                              className="d-player__hp-fill"
-                              style={{ ['--hp' as string]: `${isDead ? 0 : p.hp}%` }}
-                            />
-                            <div className="d-player__id">
-                              <span className="d-player__hero">
-                                <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
-                                {isDead && <em className="d-player__respawn">{p.respawnSec}</em>}
-                              </span>
-                              <span className="d-player__nick">{p.name}</span>
-                              <span className="d-player__lvl">{p.level}</span>
-                            </div>
-                            <span className="d-player__nw">{fmtGold(p.netWorth)}</span>
-                          </div>
-
-                          <div className="d-player__stats">
-                            <span className="d-player__kda">
-                              {p.kills}/{p.deaths}/{p.assists}
-                            </span>
-                            <span className="d-player__items">
-                              {p.items.slice(0, 4).map((itemId, ii) => (
-                                <img
-                                  key={`${itemId}-${ii}`}
-                                  src={asset(ITEM_ICONS[itemId])}
-                                  alt={ITEM_LABELS[itemId]}
-                                  title={ITEM_LABELS[itemId]}
-                                />
-                              ))}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-
-              <div className="m-players-bottom-slot" aria-hidden="true" />
+            <div className="m-ch-score">
+              <b className="is-radiant">{state.kills.radiant}</b>
+              <span className="m-ch-timer">
+                <span className="m-chip-lbl">{fmtGameTime(state.gameTimeSec)}</span>
+              </span>
+              <b className="is-dire">{state.kills.dire}</b>
             </div>
-
-            {/* Persistent Center Detailed Roster Toggle Button */}
-            <button
-              type="button"
-              className={`m-players-switch m-players-switch--in-card${
-                isRosterOpen ? ' is-expanded' : ''
-              }`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePlayers();
-              }}
-              aria-label={isRosterOpen ? 'Свернуть составы 5v5' : 'Детальный просмотр составов 5v5'}
-              title={isRosterOpen ? 'Свернуть к графику' : 'Детальный просмотр составов 5v5'}
-            >
-              <img
-                src={asset('assets/icon-users-fill.svg')}
-                alt=""
-                className="m-switch-svg m-switch-svg--users"
-              />
-              <img
-                src={asset('assets/icon-chevron-up.svg')}
-                alt=""
-                className="m-switch-svg m-switch-svg--up"
-              />
-            </button>
+            <div className="m-ch-team m-ch-team--r">
+              <span>{TEAMS.dire.shortName}</span>
+              <img src={asset(TEAMS.dire.logo)} alt="" />
+            </div>
           </div>
+
+          <div className="m-rosters-grid">
+            {(['radiant', 'dire'] as Side[]).map((side) => (
+              <div key={side} className="m-roster-col">
+                {state.players[side].map((p) => {
+                  const isDead = p.respawnSec > 0 || p.hp <= 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`d-player d-player--${side}${isDead ? ' is-dead' : ''}`}
+                    >
+                      <div className="d-player__hp">
+                        <div
+                          className="d-player__hp-fill"
+                          style={{ ['--hp' as string]: `${isDead ? 0 : p.hp}%` }}
+                        />
+                        <div className="d-player__id">
+                          <span className="d-player__hero">
+                            <img src={asset(p.hero.avatar)} alt={p.hero.shortName} />
+                            {isDead && <em className="d-player__respawn">{p.respawnSec}</em>}
+                          </span>
+                          <span className="d-player__nick">{p.name}</span>
+                          <span className="d-player__lvl">{p.level}</span>
+                        </div>
+                        <span className="d-player__nw">{fmtGold(p.netWorth)}</span>
+                      </div>
+
+                      <div className="d-player__stats">
+                        <span className="d-player__kda">
+                          {p.kills}/{p.deaths}/{p.assists}
+                        </span>
+                        <span className="d-player__items">
+                          {p.items.slice(0, 4).map((itemId, ii) => (
+                            <img
+                              key={`${itemId}-${ii}`}
+                              src={asset(ITEM_ICONS[itemId])}
+                              alt={ITEM_LABELS[itemId]}
+                              title={ITEM_LABELS[itemId]}
+                            />
+                          ))}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          <div className="m-players-bottom-slot" aria-hidden="true" />
+        </div>
+
+        {/* PERSISTENT CENTER DETAILED ROSTER TOGGLE BUTTON */}
+        {!isCollapsed && (!isDraft || isRosterOpen) && (
+          <button
+            type="button"
+            className={`m-players-switch m-players-switch--in-card${
+              isRosterOpen ? ' is-expanded' : ''
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePlayers();
+            }}
+            aria-label={isRosterOpen ? 'Свернуть составы 5v5' : 'Детальный просмотр составов 5v5'}
+            title={isRosterOpen ? 'Свернуть к графику' : 'Детальный просмотр составов 5v5'}
+          >
+            <img
+              src={asset('assets/icon-users-fill.svg')}
+              alt=""
+              className="m-switch-svg m-switch-svg--users"
+            />
+            <img
+              src={asset('assets/icon-chevron-up.svg')}
+              alt=""
+              className="m-switch-svg m-switch-svg--up"
+            />
+          </button>
         )}
       </div>
     </div>

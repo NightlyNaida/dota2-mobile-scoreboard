@@ -70,10 +70,6 @@ export const SubviewHeader: React.FC<SubviewHeaderProps> = ({ state, backSide, o
               isDraft ? ' is-draft' : ''
             }`}
           >
-            <img
-              src={asset(isPause ? 'assets/status-timeout.svg' : 'assets/status-timer.svg')}
-              alt=""
-            />
             <span className="m-chip-lbl">{statusLabel}</span>
           </span>
           <b className="is-dire">{state.kills.dire}</b>

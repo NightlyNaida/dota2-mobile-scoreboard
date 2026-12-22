@@ -286,7 +286,8 @@ img { display: block; }
   justify-content: flex-start;
 }
 .m-view-layer--macro .ear-handle,
-.m-view-layer--macro .dota-heroes-ear,
+.m-view-layer--macro .dota-obj-strip,
+.m-view-layer--macro .dota-heroes-frameless,
 .m-view-layer--macro .dota-draft-card {
   pointer-events: auto;
 }
@@ -296,7 +297,8 @@ img { display: block; }
   pointer-events: none;
 }
 .m-view-layer--macro.is-hidden .ear-handle,
-.m-view-layer--macro.is-hidden .dota-heroes-ear {
+.m-view-layer--macro.is-hidden .dota-obj-strip,
+.m-view-layer--macro.is-hidden .dota-heroes-frameless {
   pointer-events: none;
 }
 .m-view-layer--macro.is-shown {
@@ -313,12 +315,8 @@ img { display: block; }
   z-index: 6;
   padding: 7px 7px 6px;
   gap: 5px;
-  /* Transparent so the risen frosted decorative SVG ear-plate IS the live blurred backdrop! */
-  background: transparent;
+  background: linear-gradient(180deg, rgba(16, 20, 30, 0.9) 0%, rgba(13, 16, 24, 0.96) 100%);
   pointer-events: auto;
-}
-.m-card--morph.is-draft .m-view-layer--players {
-  background: linear-gradient(180deg, rgba(16, 20, 30, 0.92) 0%, rgba(13, 16, 24, 0.97) 100%);
 }
 .m-view-layer--players.is-hidden {
   opacity: 0;
@@ -727,33 +725,82 @@ img { display: block; }
 .dmh-pips.is-bo5 i { width: 6px; }
 .dmh-pips i.is-won { background: #fff; }
 
-/* Tertiary Kills + Time */
+/* Kill Score with Timer right between the sides (zero icons!) */
 .dmh-center {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
 }
-.dmh-kills {
+.dmh-score-timer {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.9);
+  gap: 6px;
 }
-.dmh-kills img { width: 10px; height: 10px; opacity: 0.55; }
-.dmh-time {
-  font-size: 9.5px;
+.dmh-score-timer b {
+  font-size: 14px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.58);
-  padding: 1px 6px;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.dmh-time {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 .dmh-time.is-pause {
   background: rgba(255, 190, 59, 0.22);
   color: #ffe29a;
+}
+
+/* Compact Roshan + Objectives Sub-Row under Header */
+.dota-obj-strip {
+  position: relative;
+  z-index: 6;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.dos-item {
+  height: 17px;
+  padding: 0 6.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.84);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dos-item img {
+  width: 9.5px;
+  height: 9.5px;
+  opacity: 0.78;
+}
+.dos-lbl {
+  font-style: normal;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.48);
+}
+.dos-rosh.is-alive {
+  background: rgba(185, 128, 255, 0.22);
+  border-color: rgba(185, 128, 255, 0.5);
+  color: #ead6ff;
+}
+.dos-rosh.is-alive img {
+  opacity: 0.95;
 }
 
 /* #1 PRIORITY: FULL-BLEED NET WORTH GRAPH (fixed 278px height — zero resize thrash on 5v5 open!) */
@@ -1054,12 +1101,12 @@ img { display: block; }
   line-height: 1;
 }
 
-/* Adaptive bottom time legend right above the bottom Heroes ear */
+/* Adaptive bottom time legend right above the frameless bottom heroes strip */
 .dota-nw-time-axis {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 59px;
+  bottom: 55px;
   height: 11px;
   z-index: 4;
   pointer-events: none;
@@ -1077,93 +1124,20 @@ img { display: block; }
 }
 .dota-nw-time-tick.is-center { color: rgba(255, 255, 255, 0.84); }
 
-.dota-nw-feed-float {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 44px;
-  padding: 0 82px 0 34px;
-  z-index: 5;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-.dota-nw-feed-float .dota-kill-inspect-chip { pointer-events: auto; }
-.dota-nw-feed-float .m-kf-chip {
-  height: 18px;
-  padding: 0 7px;
-  font-size: 8.5px;
-  background: rgba(12, 14, 20, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.dota-nw-feed-float .m-kf-hero { width: 11px; height: 11px; }
-
-/* ==================== GPU-SMOOTH ROUNDED BOTTOM PLATE (snug to parent frame, expands into 5v5!) ==================== */
-.dota-bottom-plate {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 3px;
-  height: 55px;
-  border-radius: 15px;
-  z-index: 10;
-  overflow: hidden;
-  contain: layout paint;
-  background: rgba(20, 24, 34, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  cursor: pointer;
-  transition:
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.24s ease;
-}
-.dota-bottom-plate.is-expanded {
-  height: calc(100% - 6px);
-  background: rgba(16, 20, 29, 0.9);
-  cursor: default;
-}
-
-.dota-heroes-strip {
+/* ==================== FRAMELESS BOTTOM 5v5 HEROES STRIP (no wrapper plate!) ==================== */
+.dota-heroes-frameless {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 55px;
-  padding: 5px 8px 4px;
+  height: 53px;
+  padding: 4px 10px 6px;
+  z-index: 8;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
-  transition:
-    opacity 0.22s ease,
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.dota-heroes-strip.is-hidden {
-  opacity: 0;
-  transform: translateY(10px) scale(0.98);
-  pointer-events: none;
-}
-
-.dota-roster-expanded {
-  position: absolute;
-  inset: 0;
-  padding: 6px 6px 5px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  opacity: 0;
-  transform: translateY(14px);
-  pointer-events: none;
-  transition:
-    opacity 0.26s ease 0.05s,
-    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.dota-roster-expanded.is-shown {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
+  cursor: pointer;
 }
 
 .dhe-center-gap {
