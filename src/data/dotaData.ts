@@ -4,6 +4,7 @@ import type {
   DotaItemId,
   DotaPlayer,
   DotaTeamInfo,
+  KillMarker,
   MapScoreEntry,
   Side,
   TowerState,
@@ -351,6 +352,53 @@ export const INITIAL_CHART: ChartPoint[] = [
   { minute: 28, goldDiff: 6040, xpDiff: 6950 },
   { minute: 29, goldDiff: 6800, xpDiff: 7900, event: { side: 'radiant', label: 'Рошан + T2 · Spirit', kind: 'roshan' } },
 ];
+
+const RAW_KILL_MARKERS: KillMarker[] = [
+  // Early laning & First Blood (OG pressure -> -2.7K)
+  { id: 'km-1', minute: 3.1, side: 'dire', killer: 'bzm', killerHero: HEROES.jugg.avatar, victim: 'Mira', victimHero: HEROES.dp.avatar, firstBlood: true },
+  { id: 'km-2', minute: 4.3, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-3', minute: 5.8, side: 'dire', killer: 'Yuragi', killerHero: HEROES.pl.avatar, victim: 'Miposhka', victimHero: HEROES.sd.avatar },
+  { id: 'km-4', minute: 6.1, side: 'dire', killer: 'Wisper', killerHero: HEROES.mars.avatar, victim: 'Larl', victimHero: HEROES.mk.avatar },
+  { id: 'km-5', minute: 7.9, side: 'dire', killer: 'bzm', killerHero: HEROES.jugg.avatar, victim: 'Mira', victimHero: HEROES.dp.avatar },
+  // Spirit smoke turnaround (9' - 12')
+  { id: 'km-6', minute: 9.3, side: 'radiant', killer: 'Larl', killerHero: HEROES.mk.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+  { id: 'km-7', minute: 9.6, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-8', minute: 11.4, side: 'radiant', killer: 'Collapse', killerHero: HEROES.enigma.avatar, victim: 'Yuragi', victimHero: HEROES.pl.avatar },
+  { id: 'km-9', minute: 11.6, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'bzm', victimHero: HEROES.jugg.avatar },
+  { id: 'km-10', minute: 11.8, side: 'dire', killer: 'Wisper', killerHero: HEROES.mars.avatar, victim: 'Miposhka', victimHero: HEROES.sd.avatar },
+  { id: 'km-11', minute: 12.0, side: 'radiant', killer: 'Larl', killerHero: HEROES.mk.avatar, victim: 'Wisper', victimHero: HEROES.mars.avatar },
+  // Midgame trades & 1st Roshan (13' - 18')
+  { id: 'km-12', minute: 13.2, side: 'dire', killer: 'Yuragi', killerHero: HEROES.pl.avatar, victim: 'Mira', victimHero: HEROES.dp.avatar },
+  { id: 'km-13', minute: 14.5, side: 'radiant', killer: 'Collapse', killerHero: HEROES.enigma.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+  { id: 'km-14', minute: 14.9, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-15', minute: 16.1, side: 'dire', killer: 'bzm', killerHero: HEROES.jugg.avatar, victim: 'Larl', victimHero: HEROES.mk.avatar },
+  { id: 'km-16', minute: 17.6, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'bzm', victimHero: HEROES.jugg.avatar },
+  { id: 'km-17', minute: 17.8, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Wisper', victimHero: HEROES.mars.avatar },
+  { id: 'km-18', minute: 18.1, side: 'radiant', killer: 'Mira', killerHero: HEROES.dp.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+  // OG big comeback wipe into Dire lead (20' - 23')
+  { id: 'km-19', minute: 20.1, side: 'dire', killer: 'Yuragi', killerHero: HEROES.pl.avatar, victim: 'Larl', victimHero: HEROES.mk.avatar },
+  { id: 'km-20', minute: 20.4, side: 'dire', killer: 'Wisper', killerHero: HEROES.mars.avatar, victim: 'Mira', victimHero: HEROES.dp.avatar },
+  { id: 'km-21', minute: 22.5, side: 'dire', killer: 'Yuragi', killerHero: HEROES.pl.avatar, victim: 'Yatoro', victimHero: HEROES.void.avatar },
+  { id: 'km-22', minute: 22.7, side: 'dire', killer: 'bzm', killerHero: HEROES.jugg.avatar, victim: 'Collapse', victimHero: HEROES.enigma.avatar },
+  { id: 'km-23', minute: 22.9, side: 'radiant', killer: 'Miposhka', killerHero: HEROES.sd.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-24', minute: 23.1, side: 'dire', killer: 'Ari', killerHero: HEROES.grimstroke.avatar, victim: 'Miposhka', victimHero: HEROES.sd.avatar },
+  // Spirit decisive Black Hole & 2nd Roshan surge (24.5' - 29')
+  { id: 'km-25', minute: 24.7, side: 'radiant', killer: 'Collapse', killerHero: HEROES.enigma.avatar, victim: 'Yuragi', victimHero: HEROES.pl.avatar },
+  { id: 'km-26', minute: 24.9, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'bzm', victimHero: HEROES.jugg.avatar },
+  { id: 'km-27', minute: 25.2, side: 'radiant', killer: 'Larl', killerHero: HEROES.mk.avatar, victim: 'Wisper', victimHero: HEROES.mars.avatar },
+  { id: 'km-28', minute: 26.4, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+  { id: 'km-29', minute: 26.7, side: 'radiant', killer: 'Mira', killerHero: HEROES.dp.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-30', minute: 27.6, side: 'radiant', killer: 'Larl', killerHero: HEROES.mk.avatar, victim: 'Wisper', victimHero: HEROES.mars.avatar },
+  { id: 'km-31', minute: 27.9, side: 'radiant', killer: 'Collapse', killerHero: HEROES.enigma.avatar, victim: 'bzm', victimHero: HEROES.jugg.avatar },
+  { id: 'km-32', minute: 28.5, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Yuragi', victimHero: HEROES.pl.avatar },
+  { id: 'km-33', minute: 28.7, side: 'radiant', killer: 'Miposhka', killerHero: HEROES.sd.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+  { id: 'km-34', minute: 28.9, side: 'radiant', killer: 'Yatoro', killerHero: HEROES.void.avatar, victim: 'Ceb', victimHero: HEROES.ban5.avatar },
+  { id: 'km-35', minute: 21.3, side: 'radiant', killer: 'Larl', killerHero: HEROES.mk.avatar, victim: 'Ari', victimHero: HEROES.grimstroke.avatar },
+];
+
+export const INITIAL_KILL_MARKERS: KillMarker[] = [...RAW_KILL_MARKERS].sort(
+  (a, b) => a.minute - b.minute,
+);
 
 export const INITIAL_STRUCTURES: TowerState[] = [
   // Radiant Ancient & Barracks

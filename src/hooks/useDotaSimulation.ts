@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   INITIAL_BANS,
   INITIAL_CHART,
+  INITIAL_KILL_MARKERS,
   INITIAL_MAPS,
   INITIAL_PLAYERS,
   INITIAL_STRUCTURES,
@@ -84,6 +85,7 @@ const cloneInitial = (): DotaMatchState => ({
     },
   ],
   chart: INITIAL_CHART.map((pt) => ({ ...pt })),
+  killMarkers: INITIAL_KILL_MARKERS.map((km) => ({ ...km })),
   structures: INITIAL_STRUCTURES.map((st) => ({ ...st })),
   fx: '',
   fxNonce: 0,
@@ -162,21 +164,84 @@ export function useDotaSimulation() {
 
         const radiant = tickTeam(prev.players.radiant, 'radiant', rExtra);
         const dire = tickTeam(prev.players.dire, 'dire', dExtra);
-        const rSum = radiant.reduce((a, p) => a + p.netWorth, 0);
-        const dSum = dire.reduce((a, p) => a + p.netWorth, 0);
-        const nextGoldDiff = rSum - dSum;
-        const nextXpDiff = Math.round(nextGoldDiff * 1.12);
 
         // Append fractional-minute chart point every 8s of sim time without losing early history
         const nextMin = Number((nextTime / 60).toFixed(2));
+        let nextKills = prev.kills;
+        let nextFeed = prev.feed;
+        let nextKillMarkers = prev.killMarkers;
+        let finalRadiant = radiant;
+        let finalDire = dire;
+
+        // Periodic organic skirmish kill every ~16s so timeline visibly densifies with live kills
+        if (nextTime % 16 === 0) {
+          const killSide: Side = waveBias >= -4 ? 'radiant' : 'dire';
+          const victimSide: Side = killSide === 'radiant' ? 'dire' : 'radiant';
+          const kPool = (killSide === 'radiant' ? finalRadiant : finalDire).filter((p) => p.hp > 0);
+          const vPool = (victimSide === 'radiant' ? finalRadiant : finalDire).filter((p) => p.hp > 0);
+          if (kPool.length > 0 && vPool.length > 0) {
+            const killer = kPool[Math.floor(Math.random() * kPool.length)];
+            const victim = vPool[Math.floor(Math.random() * vPool.length)];
+            if (killSide === 'radiant') {
+              finalRadiant = finalRadiant.map((p) =>
+                p.id === killer.id ? { ...p, kills: p.kills + 1, netWorth: p.netWorth + 460 } : p,
+              );
+              finalDire = finalDire.map((p) =>
+                p.id === victim.id ? { ...p, deaths: p.deaths + 1, hp: 0, respawnSec: 36 } : p,
+              );
+            } else {
+              finalDire = finalDire.map((p) =>
+                p.id === killer.id ? { ...p, kills: p.kills + 1, netWorth: p.netWorth + 460 } : p,
+              );
+              finalRadiant = finalRadiant.map((p) =>
+                p.id === victim.id ? { ...p, deaths: p.deaths + 1, hp: 0, respawnSec: 36 } : p,
+              );
+            }
+            nextKills = {
+              radiant: prev.kills.radiant + (killSide === 'radiant' ? 1 : 0),
+              dire: prev.kills.dire + (killSide === 'dire' ? 1 : 0),
+            };
+            nextKillMarkers = [
+              ...prev.killMarkers,
+              {
+                id: `km-sim-${nextTime}`,
+                minute: nextMin,
+                side: killSide,
+                killer: killer.name,
+                killerHero: killer.hero.avatar,
+                victim: victim.name,
+                victimHero: victim.hero.avatar,
+              },
+            ];
+            nextFeed = [
+              ...prev.feed.slice(-4),
+              {
+                id: `kf-sim-${nextTime}`,
+                kind: 'kill',
+                killer: killer.name,
+                killerSide: killSide,
+                killerHero: killer.hero.avatar,
+                victim: victim.name,
+                victimSide: victimSide,
+                victimHero: victim.hero.avatar,
+              },
+            ];
+          }
+        }
+
+        const rSumFinal = finalRadiant.reduce((a, p) => a + p.netWorth, 0);
+        const dSumFinal = finalDire.reduce((a, p) => a + p.netWorth, 0);
+        const finalGoldDiff = rSumFinal - dSumFinal;
+        const finalXpDiff = Math.round(finalGoldDiff * 1.12);
+
         const nextChart =
           nextTime % 8 === 0
             ? [
-                ...prev.chart.slice(-64),
+                ...prev.chart.slice(-120),
                 {
                   minute: nextMin,
-                  goldDiff: nextGoldDiff,
-                  xpDiff: nextXpDiff,
+                  goldDiff: finalGoldDiff,
+                  xpDiff: finalXpDiff,
                 },
               ]
             : prev.chart;
@@ -186,10 +251,13 @@ export function useDotaSimulation() {
           gameTimeSec: nextTime,
           roshanStatus: roshAliveNow ? 'alive' : prev.roshanStatus,
           roshanRespawnSec: nextRoshSec,
-          goldDiff: nextGoldDiff,
-          xpDiff: nextXpDiff,
-          players: { radiant, dire },
+          kills: nextKills,
+          goldDiff: finalGoldDiff,
+          xpDiff: finalXpDiff,
+          players: { radiant: finalRadiant, dire: finalDire },
+          feed: nextFeed,
           chart: nextChart,
+          killMarkers: nextKillMarkers,
         };
       });
     }, ms);
@@ -237,15 +305,34 @@ export function useDotaSimulation() {
         radiant: prev.kills.radiant + (side === 'radiant' ? 1 : 0),
         dire: prev.kills.dire + (side === 'dire' ? 1 : 0),
       };
-      const delta = side === 'radiant' ? 750 : -750;
+      const nextGoldDiff =
+        nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
+        nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
+      const curMin = Number((prev.gameTimeSec / 60).toFixed(2));
 
       return {
         ...prev,
         phase: 'live',
         kills: nextKills,
-        goldDiff: prev.goldDiff + delta,
-        xpDiff: prev.xpDiff + Math.round(delta * 1.1),
+        goldDiff: nextGoldDiff,
+        xpDiff: Math.round(nextGoldDiff * 1.12),
         players: nextPlayers,
+        chart: [
+          ...prev.chart.slice(-120),
+          { minute: curMin, goldDiff: nextGoldDiff, xpDiff: Math.round(nextGoldDiff * 1.12) },
+        ],
+        killMarkers: [
+          ...prev.killMarkers,
+          {
+            id: `km-${Date.now()}`,
+            minute: curMin,
+            side,
+            killer: killer.name,
+            killerHero: killer.hero.avatar,
+            victim: victim.name,
+            victimHero: victim.hero.avatar,
+          },
+        ],
         maps: prev.maps.map((m) =>
           m.state === 'live' ? { ...m, radiantKills: nextKills.radiant, direKills: nextKills.dire } : m,
         ),
@@ -424,6 +511,7 @@ export function useDotaSimulation() {
         const nextGold =
           nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
           nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
+        const tfMin = Number((prev.gameTimeSec / 60).toFixed(2));
         return {
           ...prev,
           phase: 'live',
@@ -432,12 +520,51 @@ export function useDotaSimulation() {
           xpDiff: Math.round(nextGold * 1.12),
           players: nextPlayers,
           chart: [
-            ...prev.chart.slice(-64),
+            ...prev.chart.slice(-120),
             {
-              minute: Number((prev.gameTimeSec / 60).toFixed(2)),
+              minute: tfMin,
               goldDiff: nextGold,
               xpDiff: Math.round(nextGold * 1.12),
               event: { side: 'radiant', label: 'Тимфайт · Spirit', kind: 'fight' },
+            },
+          ],
+          killMarkers: [
+            ...prev.killMarkers,
+            {
+              id: `km-tf1-${Date.now()}`,
+              minute: tfMin - 0.06,
+              side: 'radiant',
+              killer: prev.players.radiant[0].name,
+              killerHero: prev.players.radiant[0].hero.avatar,
+              victim: prev.players.dire[0].name,
+              victimHero: prev.players.dire[0].hero.avatar,
+            },
+            {
+              id: `km-tf2-${Date.now()}`,
+              minute: tfMin - 0.03,
+              side: 'dire',
+              killer: prev.players.dire[1].name,
+              killerHero: prev.players.dire[1].hero.avatar,
+              victim: prev.players.radiant[3].name,
+              victimHero: prev.players.radiant[3].hero.avatar,
+            },
+            {
+              id: `km-tf3-${Date.now()}`,
+              minute: tfMin,
+              side: 'radiant',
+              killer: prev.players.radiant[2].name,
+              killerHero: prev.players.radiant[2].hero.avatar,
+              victim: prev.players.dire[1].name,
+              victimHero: prev.players.dire[1].hero.avatar,
+            },
+            {
+              id: `km-tf4-${Date.now()}`,
+              minute: tfMin + 0.02,
+              side: 'radiant',
+              killer: prev.players.radiant[0].name,
+              killerHero: prev.players.radiant[0].hero.avatar,
+              victim: prev.players.dire[2].name,
+              victimHero: prev.players.dire[2].hero.avatar,
             },
           ],
           maps: prev.maps.map((m) =>

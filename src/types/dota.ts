@@ -75,6 +75,17 @@ export interface ChartPoint {
   event?: { side: Side; label: string; kind: 'roshan' | 'fight' | 'fb' };
 }
 
+export interface KillMarker {
+  id: string;
+  minute: number;
+  side: Side; // killer side: 'radiant' (green) | 'dire' (red)
+  killer: string;
+  killerHero: string;
+  victim: string;
+  victimHero: string;
+  firstBlood?: boolean;
+}
+
 export interface TowerState {
   id: string;
   side: Side;
@@ -117,6 +128,7 @@ export interface DotaMatchState {
   bans: { radiant: string[]; dire: string[] };
   feed: DotaFeedEvent[];
   chart: ChartPoint[];
+  killMarkers: KillMarker[];
   structures: TowerState[];
   fx: DotaFxType;
   fxNonce: number;

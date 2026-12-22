@@ -128,7 +128,12 @@ export default function App() {
   };
 
   const beginGesture = (x: number, y: number, target: EventTarget | null) => {
-    if (target instanceof Element && target.closest('.radar-vector-box, .dota-nw-bg-stage')) return;
+    if (
+      target instanceof Element &&
+      target.closest('.radar-vector-box, .dota-nw-bg-stage.is-zoomed, .dota-nw-zoom-bar, .dota-kill-node')
+    ) {
+      return;
+    }
     gestureRef.current = {
       active: true,
       axis: 'none',
@@ -233,10 +238,22 @@ export default function App() {
                 isPlayersExpanded ? ' is-players-expanded' : ''
               }${isCollapsed ? ' is-collapsed' : ''}`}
               onTouchStart={(e) => {
+                if (e.touches.length > 1) {
+                  gestureRef.current.active = false;
+                  setIsDragging(false);
+                  setDragPx(0);
+                  return;
+                }
                 const t = e.touches[0];
                 beginGesture(t.clientX, t.clientY, e.target);
               }}
               onTouchMove={(e) => {
+                if (e.touches.length > 1) {
+                  gestureRef.current.active = false;
+                  setIsDragging(false);
+                  setDragPx(0);
+                  return;
+                }
                 const t = e.touches[0];
                 moveGesture(t.clientX, t.clientY);
               }}
