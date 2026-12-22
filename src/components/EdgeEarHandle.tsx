@@ -10,9 +10,6 @@ interface EdgeEarHandleProps {
   onClick: () => void;
 }
 
-const EAR_FILL_D =
-  'M13 0C13 6.66667 27 14.1667 34 16.6667C40 19.1667 43 24.1667 43 30V51.6667C43 56.6667 40 62.5 34 65C27 67.5 13 73.3333 13 80H13V0Z';
-
 const EAR_STROKE_D =
   'M13 0C13 6.66667 27 14.1667 34 16.6667C40 19.1667 43 24.1667 43 30V51.6667C43 56.6667 40 62.5 34 65C27 67.5 13 73.3333 13 80';
 
@@ -32,13 +29,16 @@ export const EdgeEarHandle: React.FC<EdgeEarHandleProps> = ({
       aria-label={label}
       title={label}
     >
+      {/* True backdrop-blurred frosted glass masked to exact BetBoom SocialPullHandle curve */}
+      <span className="ear-handle__glass" aria-hidden="true" />
+
+      {/* Crisp 1px specular border + live event FX pulse */}
       <svg
         className="ear-handle__svg"
         viewBox="13 0 31 80"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <path className="ear-handle__fill" d={EAR_FILL_D} />
         <path
           className="ear-handle__stroke"
           d={EAR_STROKE_D}

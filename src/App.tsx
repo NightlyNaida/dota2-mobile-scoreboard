@@ -128,7 +128,7 @@ export default function App() {
   };
 
   const beginGesture = (x: number, y: number, target: EventTarget | null) => {
-    if (target instanceof Element && target.closest('.radar-vector-box')) return;
+    if (target instanceof Element && target.closest('.radar-vector-box, .dota-nw-bg-stage')) return;
     gestureRef.current = {
       active: true,
       axis: 'none',

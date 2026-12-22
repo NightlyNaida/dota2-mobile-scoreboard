@@ -21,11 +21,35 @@ export function fmtGold(val: number): string {
   return `${Math.round(abs)}`;
 }
 
+const applyTeamGoldDelta = (
+  players: DotaMatchState['players'],
+  side: Side,
+  totalDelta: number,
+): DotaMatchState['players'] => {
+  const weights = [0.32, 0.25, 0.2, 0.13, 0.1];
+  return {
+    radiant:
+      side === 'radiant'
+        ? players.radiant.map((p, i) => ({
+            ...p,
+            netWorth: Math.max(2000, Math.round(p.netWorth + totalDelta * weights[i])),
+          }))
+        : players.radiant,
+    dire:
+      side === 'dire'
+        ? players.dire.map((p, i) => ({
+            ...p,
+            netWorth: Math.max(2000, Math.round(p.netWorth + totalDelta * weights[i])),
+          }))
+        : players.dire,
+  };
+};
+
 const cloneInitial = (): DotaMatchState => ({
   phase: 'live',
   running: true,
   speed: 1,
-  gameTimeSec: 28 * 60 + 42,
+  gameTimeSec: 29 * 60 + 4,
   mapNumber: 3,
   series: { radiant: 1, dire: 1 },
   kills: { radiant: 23, dire: 12 },
@@ -106,8 +130,16 @@ export function useDotaSimulation() {
           };
         };
 
-        const tickTeam = (list: typeof prev.players.radiant, side: Side) =>
-          list.map((p) => {
+        // Realistic Dota 2 economy momentum wave: alternating farm spikes, stack clears & skirmish swings
+        const waveBias =
+          Math.sin(nextTime / 14) * 26 +
+          Math.cos(nextTime / 31) * 18 +
+          (Math.random() - 0.46) * 28;
+        const rExtra = waveBias > 0 ? waveBias : 0;
+        const dExtra = waveBias < 0 ? -waveBias : 0;
+
+        const tickTeam = (list: typeof prev.players.radiant, side: Side, bonusPerSec: number) =>
+          list.map((p, idx) => {
             if (p.respawnSec > 0) {
               const nr = p.respawnSec - 1;
               return {
@@ -118,28 +150,31 @@ export function useDotaSimulation() {
               };
             }
             const nextHp = Math.min(100, Math.max(24, p.hp + (Math.random() > 0.65 ? 2 : -1)));
+            const roleFactor = idx === 0 ? 1.55 : idx === 1 ? 1.25 : idx === 2 ? 1.05 : 0.58;
+            const farmGain = Math.round((7 + Math.random() * 16) * roleFactor + bonusPerSec * (roleFactor / 5));
             return {
               ...p,
               hp: nextHp,
-              netWorth: p.netWorth + Math.round(6 + Math.random() * 14),
+              netWorth: p.netWorth + farmGain,
               pos: drift(p.pos, side, false),
             };
           });
 
-        const radiant = tickTeam(prev.players.radiant, 'radiant');
-        const dire = tickTeam(prev.players.dire, 'dire');
+        const radiant = tickTeam(prev.players.radiant, 'radiant', rExtra);
+        const dire = tickTeam(prev.players.dire, 'dire', dExtra);
         const rSum = radiant.reduce((a, p) => a + p.netWorth, 0);
         const dSum = dire.reduce((a, p) => a + p.netWorth, 0);
         const nextGoldDiff = rSum - dSum;
         const nextXpDiff = Math.round(nextGoldDiff * 1.12);
 
-        // Append chart point every ~18s of sim time
+        // Append fractional-minute chart point every 8s of sim time without losing early history
+        const nextMin = Number((nextTime / 60).toFixed(2));
         const nextChart =
-          nextTime % 18 === 0
+          nextTime % 8 === 0
             ? [
-                ...prev.chart.slice(-14),
+                ...prev.chart.slice(-64),
                 {
-                  minute: Math.floor(nextTime / 60),
+                  minute: nextMin,
                   goldDiff: nextGoldDiff,
                   xpDiff: nextXpDiff,
                 },
@@ -245,7 +280,10 @@ export function useDotaSimulation() {
       }
       setState((prev) => {
         if (scenario === 'roshan') {
-          const nextGold = prev.goldDiff + 2400;
+          const nextPlayers = applyTeamGoldDelta(prev.players, 'radiant', 2400);
+          const nextGold =
+            nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
+            nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
           return {
             ...prev,
             phase: 'live',
@@ -254,12 +292,14 @@ export function useDotaSimulation() {
             roshanRespawnSec: 480,
             aegisHolder: 'radiant',
             goldDiff: nextGold,
+            xpDiff: Math.round(nextGold * 1.12),
+            players: nextPlayers,
             chart: [
-              ...prev.chart.slice(-14),
+              ...prev.chart.slice(-64),
               {
-                minute: Math.floor(prev.gameTimeSec / 60),
+                minute: Number((prev.gameTimeSec / 60).toFixed(2)),
                 goldDiff: nextGold,
-                xpDiff: prev.xpDiff + 2600,
+                xpDiff: Math.round(nextGold * 1.12),
                 event: { side: 'radiant', label: 'Aegis · Team Spirit', kind: 'roshan' },
               },
             ],
@@ -278,19 +318,28 @@ export function useDotaSimulation() {
         }
 
         if (scenario === 'comeback') {
-          const flipped = prev.goldDiff >= 0 ? -5400 : 8200;
-          const leadSide: Side = flipped >= 0 ? 'radiant' : 'dire';
+          const targetGold = prev.goldDiff >= 0 ? -5400 : 8200;
+          const swing = targetGold - prev.goldDiff;
+          const leadSide: Side = targetGold >= 0 ? 'radiant' : 'dire';
+          const nextPlayers =
+            swing >= 0
+              ? applyTeamGoldDelta(prev.players, 'radiant', swing)
+              : applyTeamGoldDelta(prev.players, 'dire', -swing);
+          const nextGold =
+            nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
+            nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
           return {
             ...prev,
             phase: 'live',
-            goldDiff: flipped,
-            xpDiff: Math.round(flipped * 1.15),
+            goldDiff: nextGold,
+            xpDiff: Math.round(nextGold * 1.15),
+            players: nextPlayers,
             chart: [
-              ...prev.chart.slice(-14),
+              ...prev.chart.slice(-64),
               {
-                minute: Math.floor(prev.gameTimeSec / 60),
-                goldDiff: flipped,
-                xpDiff: Math.round(flipped * 1.15),
+                minute: Number((prev.gameTimeSec / 60).toFixed(2)),
+                goldDiff: nextGold,
+                xpDiff: Math.round(nextGold * 1.15),
                 event: {
                   side: leadSide,
                   label: leadSide === 'radiant' ? 'Камбэк · Spirit' : 'Камбэк · OG',
@@ -319,11 +368,16 @@ export function useDotaSimulation() {
           const nextStructures = prev.structures.map((st, idx) =>
             st.id === 'd-b-mid' || idx === 12 ? { ...st, alive: false } : st,
           );
+          const nextPlayers = applyTeamGoldDelta(prev.players, 'radiant', 1400);
+          const nextGold =
+            nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
+            nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
           return {
             ...prev,
             phase: 'live',
             towers: { ...prev.towers, radiant: Math.min(11, prev.towers.radiant + 1) },
-            goldDiff: prev.goldDiff + 1100,
+            goldDiff: nextGold,
+            players: nextPlayers,
             structures: nextStructures,
             feed: [
               ...prev.feed.slice(-4),
@@ -366,11 +420,26 @@ export function useDotaSimulation() {
         // teamfight
         const rKills = prev.kills.radiant + 3;
         const dKills = prev.kills.dire + 1;
+        const nextPlayers = applyTeamGoldDelta(prev.players, 'radiant', 2900);
+        const nextGold =
+          nextPlayers.radiant.reduce((a, p) => a + p.netWorth, 0) -
+          nextPlayers.dire.reduce((a, p) => a + p.netWorth, 0);
         return {
           ...prev,
           phase: 'live',
           kills: { radiant: rKills, dire: dKills },
-          goldDiff: prev.goldDiff + 2900,
+          goldDiff: nextGold,
+          xpDiff: Math.round(nextGold * 1.12),
+          players: nextPlayers,
+          chart: [
+            ...prev.chart.slice(-64),
+            {
+              minute: Number((prev.gameTimeSec / 60).toFixed(2)),
+              goldDiff: nextGold,
+              xpDiff: Math.round(nextGold * 1.12),
+              event: { side: 'radiant', label: 'Тимфайт · Spirit', kind: 'fight' },
+            },
+          ],
           maps: prev.maps.map((m) =>
             m.state === 'live' ? { ...m, radiantKills: rKills, direKills: dKills } : m,
           ),
