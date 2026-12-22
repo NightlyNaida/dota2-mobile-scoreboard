@@ -66,20 +66,38 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     ];
   };
 
-  // Build live Net Worth sparkline SVG geometry
+  // Full-bleed background Net Worth graph:
+  // History spans from full left edge (x=0, running under left ear) to exact horizontal CENTER (x=50% = 188)
   const pts = state.chart;
-  const maxAbs = Math.max(4500, ...pts.map((p) => Math.abs(p.goldDiff))) * 1.15;
-  const GW = 296;
-  const GH = 56;
-  const GPAD_X = 4;
-  const GPAD_Y = 6;
-  const GMID = GH / 2;
+  const rawPeak = Math.max(5000, Math.abs(state.goldDiff), ...pts.map((p) => Math.abs(p.goldDiff)));
+  const scaleK = Math.ceil((rawPeak * 1.2) / 5000) * 5; // clean 5K steps: 10K, 15K, 20K...
+  const maxAbs = scaleK * 1000;
+
+  const GW = 376;
+  const GH = 114;
+  const X_START = 0; // true full-bleed background under the left ear
+  const X_NOW = GW / 2; // 188 = exact horizontal center!
+  const Y_PAD = 14;
+  const Y_MID = GH / 2; // 57
 
   const gCoords = pts.map((p, i) => {
-    const x = GPAD_X + (i / Math.max(1, pts.length - 1)) * (GW - GPAD_X * 2);
-    const y = GMID - (p.goldDiff / maxAbs) * (GMID - GPAD_Y);
-    return { x, y, val: p.goldDiff, minute: p.minute, event: p.event };
+    const t = i / Math.max(1, pts.length - 1);
+    const x = X_START + t * (X_NOW - X_START);
+    const clamped = Math.max(-maxAbs, Math.min(maxAbs, p.goldDiff));
+    const y = Y_MID - (clamped / maxAbs) * (Y_MID - Y_PAD);
+    return { x, y, val: p.goldDiff, minute: p.minute };
   });
+
+  // Always sync final active point to live state.goldDiff at exact center X_NOW
+  if (gCoords.length > 0) {
+    const clampedLive = Math.max(-maxAbs, Math.min(maxAbs, state.goldDiff));
+    gCoords[gCoords.length - 1] = {
+      ...gCoords[gCoords.length - 1],
+      x: X_NOW,
+      y: Y_MID - (clampedLive / maxAbs) * (Y_MID - Y_PAD),
+      val: state.goldDiff,
+    };
+  }
 
   const buildSmoothPath = () => {
     if (gCoords.length < 2) return '';
@@ -95,10 +113,10 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const lineD = buildSmoothPath();
   const areaD =
     gCoords.length >= 2
-      ? `${lineD} L ${gCoords[gCoords.length - 1].x.toFixed(1)} ${GMID} L ${gCoords[0].x.toFixed(1)} ${GMID} Z`
+      ? `${lineD} L ${X_NOW.toFixed(1)} ${Y_MID} L ${gCoords[0].x.toFixed(1)} ${Y_MID} Z`
       : '';
-  const lastCoord = gCoords[gCoords.length - 1];
-  const midMinute = Math.round((state.gameTimeSec / 60) / 2);
+  const activePt = gCoords[gCoords.length - 1] ?? { x: X_NOW, y: Y_MID, val: state.goldDiff };
+  const activeYPct = (activePt.y / GH) * 100;
 
   const fxClass =
     state.fx === 'roshan'
@@ -122,7 +140,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
         isCollapsed ? ' is-collapsed' : ''
       }`}
     >
-      {/* Morphing Glass Card: Dota Macro (Net Worth + Objectives + Kills) <-> Draft <-> 5v5 Roster <-> Scroll-Collapsed */}
+      {/* Morphing Glass Card */}
       <div
         className={`m-card m-card--morph${expandedPlayers && !isCollapsed ? ' is-expanded' : ''}${
           isCollapsed ? ' is-collapsed' : ''
@@ -205,32 +223,35 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               </div>
             </div>
           ) : (
-            /* DOTA 2 MACRO VIEW: #1 Net Worth Graph · #2 Lane Push Objectives · #3 Compact Kills */
+            /* FULL-BLEED BACKGROUND NET WORTH GRAPH + TOP TEAMS/BUDGETS + BOTTOM LANE OBJECTIVES */
             <>
-              {/* TOP ROW: Teams + Series Pips + Tertiary Kills & Map Time */}
+              {/* TOP ROW: Team Logos + Actual Net Worth Budgets + Series Pips + Compact Kills/Time */}
               <div className="dota-macro-head">
                 <div className="dmh-team dmh-team--l">
                   <div className="dmh-logo">
                     <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
                   </div>
                   <div className="dmh-meta">
-                    <span className="dmh-name">{TEAMS.radiant.name}</span>
+                    <div className="dmh-name-row">
+                      <span className="dmh-name">{TEAMS.radiant.name}</span>
+                    </div>
                     <div
                       className={`dmh-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
                       onClick={onToggleSeriesFormat}
                       title="Тап — переключить BO3 / BO5"
                     >
+                      <b className={`dmh-budget${leadSide === 'radiant' ? ' is-leading' : ''}`}>
+                        {fmtGold(radiantNW)}
+                      </b>
+                      <em className="dmh-sep">·</em>
                       {Array.from({ length: pipsCount }).map((_, i) => (
                         <i key={i} className={i < state.series.radiant ? 'is-won' : ''} />
                       ))}
-                      <span>
-                        {seriesFormat.toUpperCase()} · К{state.mapNumber}
-                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Tertiary Kills & Time Cluster */}
+                {/* Tertiary Kills & Time */}
                 <div className="dmh-center">
                   <div className="dmh-kills" title="Убийства на текущей карте">
                     <b>{state.kills.radiant}</b>
@@ -238,13 +259,15 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     <b>{state.kills.dire}</b>
                   </div>
                   <div className={`dmh-time${isPause ? ' is-pause' : ''}`}>
-                    {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
+                    {isPause ? 'Пауза' : `${fmtGameTime(state.gameTimeSec)}`}
                   </div>
                 </div>
 
                 <div className="dmh-team dmh-team--r">
                   <div className="dmh-meta dmh-meta--r">
-                    <span className="dmh-name">{TEAMS.dire.name}</span>
+                    <div className="dmh-name-row dmh-name-row--r">
+                      <span className="dmh-name">{TEAMS.dire.name}</span>
+                    </div>
                     <div
                       className={`dmh-pips dmh-pips--r${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
                       onClick={onToggleSeriesFormat}
@@ -252,6 +275,10 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                       {Array.from({ length: pipsCount }).map((_, i) => (
                         <i key={i} className={i < state.series.dire ? 'is-won' : ''} />
                       ))}
+                      <em className="dmh-sep">·</em>
+                      <b className={`dmh-budget${leadSide === 'dire' ? ' is-leading' : ''}`}>
+                        {fmtGold(direNW)}
+                      </b>
                     </div>
                   </div>
                   <div className="dmh-logo">
@@ -260,108 +287,98 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 </div>
               </div>
 
-              {/* COLLAPSED-ONLY QUICK GOLD BADGE */}
-              {isCollapsed && (
-                <div className="dmh-collapsed-gold">
-                  <span>{fmtGold(radiantNW)}</span>
-                  <em className="dmh-gold-gap">
-                    {leadSide === 'radiant' ? '◀ ' : ''}
-                    +{fmtGold(state.goldDiff)}
-                    {leadSide === 'dire' ? ' ▶' : ''}
-                  </em>
-                  <span>{fmtGold(direNW)}</span>
-                </div>
-              )}
-
-              {/* #1 PRIORITY: LIVE NET WORTH MACRO GRAPH (Absolute values + Gap + Live Curve + Time) */}
+              {/* #1 PRIORITY: FULL-BLEED FRAMELESS NET WORTH GRAPH (background layer, ears float on top!) */}
               <div
-                className="dota-nw-hero"
+                className="dota-nw-bg-stage"
                 onClick={() => onOpenStats('chart')}
                 role="button"
                 tabIndex={0}
                 title="Открыть подробный график золота и опыта"
               >
-                <div className="dota-nw-header">
-                  <div className="dota-nw-abs dota-nw-abs--l">
-                    <b className={leadSide === 'radiant' ? 'is-leading' : ''}>
-                      {fmtGold(radiantNW)}
-                    </b>
-                    <span>NW</span>
-                  </div>
-
-                  <div className="dota-nw-center-stack">
-                    <span className="dota-nw-gap-pill">
-                      {leadSide === 'radiant' ? '◀ ' : ''}
-                      +{fmtGold(state.goldDiff)}
-                      {leadSide === 'dire' ? ' ▶' : ''}
-                    </span>
-                  </div>
-
-                  <div className="dota-nw-abs dota-nw-abs--r">
-                    <span>NW</span>
-                    <b className={leadSide === 'dire' ? 'is-leading' : ''}>
-                      {fmtGold(direNW)}
-                    </b>
-                  </div>
+                {/* Left vertical Net Worth gap scale legend */}
+                <div className="dota-nw-legend" aria-hidden="true">
+                  <span>+{scaleK}K</span>
+                  <span className="is-zero">0</span>
+                  <span>+{scaleK}K</span>
                 </div>
 
-                <div className="dota-nw-graph-box">
-                  <svg viewBox={`0 0 ${GW} ${GH}`} className="dota-nw-svg" preserveAspectRatio="none">
-                    <defs>
-                      <clipPath id="ov-clip-top">
-                        <rect x="0" y="0" width={GW} height={GMID} />
-                      </clipPath>
-                      <clipPath id="ov-clip-bot">
-                        <rect x="0" y={GMID} width={GW} height={GH - GMID} />
-                      </clipPath>
-                      <linearGradient id="ov-grad-top" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
-                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
-                      </linearGradient>
-                      <linearGradient id="ov-grad-bot" x1="0" y1="1" x2="0" y2="0">
-                        <stop offset="0%" stopColor="#FFBE3B" stopOpacity="0.32" />
-                        <stop offset="100%" stopColor="#FFBE3B" stopOpacity="0.02" />
-                      </linearGradient>
-                    </defs>
+                {/* Full-bleed SVG curve ending at exact center x=50% */}
+                <svg
+                  viewBox={`0 0 ${GW} ${GH}`}
+                  className="dota-nw-bg-svg"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <clipPath id="ov-clip-top">
+                      <rect x="0" y="0" width={GW} height={Y_MID} />
+                    </clipPath>
+                    <clipPath id="ov-clip-bot">
+                      <rect x="0" y={Y_MID} width={GW} height={GH - Y_MID} />
+                    </clipPath>
+                    <linearGradient id="ov-grad-top" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.01" />
+                    </linearGradient>
+                    <linearGradient id="ov-grad-bot" x1="0" y1="1" x2="0" y2="0">
+                      <stop offset="0%" stopColor="#FFBE3B" stopOpacity="0.32" />
+                      <stop offset="100%" stopColor="#FFBE3B" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
 
-                    <line x1={GPAD_X} y1={GMID} x2={GW - GPAD_X} y2={GMID} className="ov-nw-zero" />
-                    <path d={areaD} fill="url(#ov-grad-top)" clipPath="url(#ov-clip-top)" />
-                    <path d={areaD} fill="url(#ov-grad-bot)" clipPath="url(#ov-clip-bot)" />
-                    <path
-                      d={lineD}
-                      fill="none"
-                      stroke="#FFFFFF"
-                      strokeWidth="1.9"
-                      clipPath="url(#ov-clip-top)"
-                    />
-                    <path
-                      d={lineD}
-                      fill="none"
-                      stroke="#FFBE3B"
-                      strokeWidth="1.9"
-                      clipPath="url(#ov-clip-bot)"
-                    />
-                    {lastCoord && (
-                      <circle
-                        cx={lastCoord.x}
-                        cy={lastCoord.y}
-                        r="3.2"
-                        fill={state.goldDiff >= 0 ? '#FFFFFF' : '#FFBE3B'}
-                        stroke="#141720"
-                        strokeWidth="1.2"
-                      />
-                    )}
-                  </svg>
+                  {/* Scale guide lines */}
+                  <line x1="0" y1={Y_PAD} x2={GW} y2={Y_PAD} className="ov-nw-grid" />
+                  <line x1="0" y1={GH - Y_PAD} x2={GW} y2={GH - Y_PAD} className="ov-nw-grid" />
+                  <line x1="0" y1={Y_MID} x2={GW} y2={Y_MID} className="ov-nw-zero" />
 
-                  {/* Live event pill floated subtly inside/bottom of graph or time axis */}
-                  <div className="dota-nw-axis">
-                    <span>0&apos;</span>
-                    <div className="dota-nw-feed-inline">
-                      <EventFeedChip entry={latestFeed} />
-                    </div>
-                    <span>{midMinute}&apos;</span>
-                    <span>{fmtGameTime(state.gameTimeSec)}</span>
-                  </div>
+                  {/* Vertical NOW axis at exact horizontal center */}
+                  <line x1={X_NOW} y1={8} x2={X_NOW} y2={GH - 8} className="ov-nw-now-line" />
+
+                  {/* Area fills */}
+                  <path d={areaD} fill="url(#ov-grad-top)" clipPath="url(#ov-clip-top)" />
+                  <path d={areaD} fill="url(#ov-grad-bot)" clipPath="url(#ov-clip-bot)" />
+
+                  {/* Live curve */}
+                  <path
+                    d={lineD}
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                    clipPath="url(#ov-clip-top)"
+                  />
+                  <path
+                    d={lineD}
+                    fill="none"
+                    stroke="#FFBE3B"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                    clipPath="url(#ov-clip-bot)"
+                  />
+                </svg>
+
+                {/* Crisp HTML pulsing live dot at exact horizontal center x=50% */}
+                <span
+                  className={`dota-nw-live-dot is-${leadSide}`}
+                  style={{ top: `${activeYPct}%` }}
+                  aria-hidden="true"
+                />
+
+                {/* Gold Lead pill STICKING directly to the active center point! */}
+                <div
+                  className={`dota-nw-attached-pill is-${leadSide}`}
+                  style={{ top: `${Math.min(82, Math.max(18, activeYPct))}%` }}
+                >
+                  <span className="dota-nw-attached-pill__val">
+                    +{fmtGold(state.goldDiff)}
+                  </span>
+                  <span className="dota-nw-attached-pill__team">
+                    {TEAMS[leadSide].shortName}
+                  </span>
+                </div>
+
+                {/* Live event killfeed tucked neatly at bottom of graph */}
+                <div className="dota-nw-feed-float">
+                  <EventFeedChip entry={latestFeed} />
                 </div>
               </div>
 
@@ -373,7 +390,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                 tabIndex={0}
                 title="Открыть 2D-карту башен и объектов"
               >
-                {/* Left Team Lane Push (Spirit pushing into Dire) */}
                 <div className="dota-lanes-col dota-lanes-col--l">
                   {LANES.map((ln) => {
                     const segs = getLaneSegments('radiant', ln.key);
@@ -395,7 +411,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   })}
                 </div>
 
-                {/* Center: Towers count + Roshan Status */}
                 <div className="dota-obj-center">
                   <div className="dota-obj-towers-row">
                     <b>{state.towers.radiant}</b>
@@ -410,7 +425,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   </div>
                 </div>
 
-                {/* Right Team Lane Push (OG pushing into Radiant) */}
                 <div className="dota-lanes-col dota-lanes-col--r">
                   {LANES.map((ln) => {
                     const segs = getLaneSegments('dire', ln.key);
@@ -435,7 +449,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
             </>
           )}
 
-          {/* Left & Right BetBoom SocialPullHandle Swipe Ears */}
+          {/* Left & Right BetBoom SocialPullHandle Swipe Ears (floating ON TOP of background graph!) */}
           {!isCollapsed && (
             <>
               <EdgeEarHandle
