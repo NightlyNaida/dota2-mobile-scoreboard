@@ -37,6 +37,8 @@ const BOTTOM_EAR_STROKE_D =
 const GW = 376;
 const GH = 238;
 const X_CENTER = GW / 2; // 188 — exact horizontal center
+const X_GRID_LEFT = 56; // grid starts right after the left Y-axis legend
+const X_GRID_RIGHT = GW - 34; // grid stops neatly before the right ear
 const Y_TOP = 64; // +scaleK line (below header & feed)
 const Y_BOT = 164; // -scaleK line (above time legend & bottom ear)
 const Y_MID = (Y_TOP + Y_BOT) / 2; // 114
@@ -170,20 +172,20 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const centerYPct = (centerY / GH) * 100;
   const liveX = xOfMin(liveMin);
 
-  // Dense thin horizontal grid lines (every 0.25 of scaleK, extending behind header & bottom ear)
-  const hGridSteps = [-1.5, -1.25, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.25, 1.5];
+  // Horizontal grid lines strictly within the graph frame (+scaleK down to -scaleK)
+  const hGridSteps = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
 
-  // Dense thin vertical time grid lines (every 2.5 min) & bottom time legend (every 5 min)
+  // Vertical time grid lines (every 2.5 min) strictly inside [X_GRID_LEFT, X_GRID_RIGHT]
   const minVisibleMin = Math.floor((centerMin - X_CENTER / PX_PER_MIN) / 2.5) * 2.5 - 2.5;
   const maxVisibleMin = Math.ceil((centerMin + X_CENTER / PX_PER_MIN) / 2.5) * 2.5 + 2.5;
   const vGridLines: { m: number; x: number; major: boolean }[] = [];
   for (let m = Math.max(0, minVisibleMin); m <= maxVisibleMin; m += 2.5) {
     const x = xOfMin(m);
-    if (x >= -12 && x <= GW + 12) {
+    if (x >= X_GRID_LEFT && x <= X_GRID_RIGHT) {
       vGridLines.push({ m, x, major: Math.abs(m % 5) < 0.01 });
     }
   }
-  const timeTicks = vGridLines.filter((t) => t.major && t.x >= 26 && t.x <= GW - 26);
+  const timeTicks = vGridLines.filter((t) => t.major && t.x >= X_GRID_LEFT + 4 && t.x <= X_GRID_RIGHT - 4);
 
   // Horizontal drag & wheel pan handlers for the Net Worth chart
   const handleChartPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -387,62 +389,61 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     </linearGradient>
                   </defs>
 
-                  {/* Dense ultra-thin horizontal grid lines */}
+                  {/* Subtle dashed horizontal grid lines — strictly from legend to right edge within graph bounds */}
                   {hGridSteps.map((step) => {
                     const y = Y_MID - step * Y_HALF;
-                    if (y < 2 || y > GH - 2) return null;
                     const isZero = step === 0;
                     const isMajor = !isZero && Math.abs((step * 2) % 1) < 0.01;
                     return (
                       <line
                         key={`h-${step}`}
-                        x1="0"
+                        x1={X_GRID_LEFT}
                         y1={y}
-                        x2={GW}
+                        x2={X_GRID_RIGHT}
                         y2={y}
                         className={
                           isZero
                             ? 'ov-nw-zero'
                             : isMajor
-                              ? 'ov-nw-grid ov-nw-grid--major'
-                              : 'ov-nw-grid'
+                              ? 'ov-nw-hgrid ov-nw-hgrid--major'
+                              : 'ov-nw-hgrid'
                         }
                         vectorEffect="non-scaling-stroke"
                       />
                     );
                   })}
 
-                  {/* Dense ultra-thin vertical time grid lines (scroll with timeline!) */}
+                  {/* Subtle vertical time grid lines — strictly within graph bounds [Y_TOP..Y_BOT] */}
                   {vGridLines.map((vl) => (
                     <line
                       key={`v-${vl.m}`}
                       x1={vl.x}
-                      y1="0"
+                      y1={Y_TOP}
                       x2={vl.x}
-                      y2={GH}
-                      className={vl.major ? 'ov-nw-grid ov-nw-grid--major' : 'ov-nw-grid'}
+                      y2={Y_BOT}
+                      className={vl.major ? 'ov-nw-vgrid ov-nw-vgrid--major' : 'ov-nw-vgrid'}
                       vectorEffect="non-scaling-stroke"
                     />
                   ))}
 
                   {/* Subtle NOW marker if scrolled away from live */}
-                  {isScrubbed && liveX >= 0 && liveX <= GW && (
+                  {isScrubbed && liveX >= X_GRID_LEFT && liveX <= X_GRID_RIGHT && (
                     <line
                       x1={liveX}
-                      y1={Y_TOP - 10}
+                      y1={Y_TOP}
                       x2={liveX}
-                      y2={Y_BOT + 10}
+                      y2={Y_BOT}
                       className="ov-nw-live-marker"
                       vectorEffect="non-scaling-stroke"
                     />
                   )}
 
-                  {/* Centered playhead vertical hairline at exact x=50% */}
+                  {/* Centered playhead vertical hairline strictly inside graph frame */}
                   <line
                     x1={X_CENTER}
-                    y1={44}
+                    y1={Y_TOP}
                     x2={X_CENTER}
-                    y2={Y_BOT + 12}
+                    y2={Y_BOT}
                     className="ov-nw-now-line"
                     vectorEffect="non-scaling-stroke"
                   />

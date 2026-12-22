@@ -35,7 +35,7 @@ export const EdgeEarHandle: React.FC<EdgeEarHandleProps> = ({
       {/* Crisp 1px specular border + live event FX pulse */}
       <svg
         className="ear-handle__svg"
-        viewBox="13 0 31 80"
+        viewBox="13 0 30 80"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
