@@ -24,6 +24,12 @@ interface TabOverviewProps {
   onOpenStats: (sub: StatsSubTab) => void;
 }
 
+const LANES: { key: 'top' | 'mid' | 'bot'; label: string }[] = [
+  { key: 'top', label: 'TOP' },
+  { key: 'mid', label: 'MID' },
+  { key: 'bot', label: 'BOT' },
+];
+
 export const TabOverview: React.FC<TabOverviewProps> = ({
   state,
   seriesFormat,
@@ -40,7 +46,59 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const latestFeed = state.feed[state.feed.length - 1];
   const leadSide: Side = state.goldDiff >= 0 ? 'radiant' : 'dire';
   const pipsCount = seriesFormat === 'bo5' ? 3 : 2;
-  const visibleMaps = state.maps.filter((m) => m.state !== 'upcoming');
+
+  const radiantNW = state.players.radiant.reduce((sum, p) => sum + p.netWorth, 0);
+  const direNW = state.players.dire.reduce((sum, p) => sum + p.netWorth, 0);
+
+  // Compute real per-lane push (T1, T2, Rax destroyed on enemy side) from live structures
+  const getLaneSegments = (attacker: Side, lane: 'top' | 'mid' | 'bot') => {
+    const defender: Side = attacker === 'radiant' ? 'dire' : 'radiant';
+    const laneStructs = state.structures.filter(
+      (s) => s.side === defender && s.lane === lane,
+    );
+    const t1 = laneStructs.find((s) => s.id.includes('-t1-'));
+    const t2 = laneStructs.find((s) => s.id.includes('-t2-'));
+    const rax = laneStructs.find((s) => s.kind === 'barracks');
+    return [
+      { id: 't1', pushed: t1 ? !t1.alive : false },
+      { id: 't2', pushed: t2 ? !t2.alive : false },
+      { id: 'rax', pushed: rax ? !rax.alive : false },
+    ];
+  };
+
+  // Build live Net Worth sparkline SVG geometry
+  const pts = state.chart;
+  const maxAbs = Math.max(4500, ...pts.map((p) => Math.abs(p.goldDiff))) * 1.15;
+  const GW = 296;
+  const GH = 56;
+  const GPAD_X = 4;
+  const GPAD_Y = 6;
+  const GMID = GH / 2;
+
+  const gCoords = pts.map((p, i) => {
+    const x = GPAD_X + (i / Math.max(1, pts.length - 1)) * (GW - GPAD_X * 2);
+    const y = GMID - (p.goldDiff / maxAbs) * (GMID - GPAD_Y);
+    return { x, y, val: p.goldDiff, minute: p.minute, event: p.event };
+  });
+
+  const buildSmoothPath = () => {
+    if (gCoords.length < 2) return '';
+    let d = `M ${gCoords[0].x.toFixed(1)} ${gCoords[0].y.toFixed(1)}`;
+    for (let i = 1; i < gCoords.length; i++) {
+      const prev = gCoords[i - 1];
+      const curr = gCoords[i];
+      const cx = ((prev.x + curr.x) / 2).toFixed(1);
+      d += ` C ${cx} ${prev.y.toFixed(1)}, ${cx} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+    }
+    return d;
+  };
+  const lineD = buildSmoothPath();
+  const areaD =
+    gCoords.length >= 2
+      ? `${lineD} L ${gCoords[gCoords.length - 1].x.toFixed(1)} ${GMID} L ${gCoords[0].x.toFixed(1)} ${GMID} Z`
+      : '';
+  const lastCoord = gCoords[gCoords.length - 1];
+  const midMinute = Math.round((state.gameTimeSec / 60) / 2);
 
   const fxClass =
     state.fx === 'roshan'
@@ -58,17 +116,13 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       ? 'Рошан жив'
       : `Рошан ${fmtGameTime(state.roshanRespawnSec)}`;
 
-  const statusText = isPause
-    ? 'Пауза'
-    : `Карта ${state.mapNumber} · ${fmtGameTime(state.gameTimeSec)}`;
-
   return (
     <div
       className={`stage-slot stage-overview${expandedPlayers && !isCollapsed ? ' is-expanded' : ''}${
         isCollapsed ? ' is-collapsed' : ''
       }`}
     >
-      {/* Morphing Glass Card: Live Macro <-> Draft <-> 5v5 Hero Roster <-> Scroll-Collapsed */}
+      {/* Morphing Glass Card: Dota Macro (Net Worth + Objectives + Kills) <-> Draft <-> 5v5 Roster <-> Scroll-Collapsed */}
       <div
         className={`m-card m-card--morph${expandedPlayers && !isCollapsed ? ' is-expanded' : ''}${
           isCollapsed ? ' is-collapsed' : ''
@@ -78,7 +132,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       >
         <div key={state.fxNonce} className={`m-fx ${fxClass}`} aria-hidden="true" />
 
-        {/* LAYER 1: MACRO SCOREBOARD (or DRAFT PHASE) */}
+        {/* LAYER 1: MACRO OVERVIEW / DRAFT / SCROLL-COLLAPSED */}
         <div
           className={`m-view-layer m-view-layer--macro${
             expandedPlayers && !isCollapsed ? ' is-hidden' : ' is-shown'
@@ -86,7 +140,6 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
           aria-hidden={expandedPlayers && !isCollapsed}
         >
           {isDraft && !isCollapsed ? (
-            /* DRAFT PHASE VIEW inside the main glass card */
             <div className="dota-draft-card">
               <div className="dota-draft-top">
                 <div className="dota-draft-team">
@@ -107,7 +160,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
               <div className="dota-draft-rows">
                 {(['radiant', 'dire'] as Side[]).map((side) => {
-                  const pickedCount = side === 'radiant' ? 3 : 3;
+                  const pickedCount = 3;
                   const isPickingSide = state.draftActiveSide === side;
                   return (
                     <div key={side} className={`dota-draft-side dota-draft-side--${side}`}>
@@ -152,71 +205,48 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               </div>
             </div>
           ) : (
-            /* LIVE MACRO SCOREBOARD */
+            /* DOTA 2 MACRO VIEW: #1 Net Worth Graph · #2 Lane Push Objectives · #3 Compact Kills */
             <>
-              {/* Row 1: Roshan Status + Live Event Feed + Gold Lead */}
-              <div className="m-ov-top">
-                <button
-                  type="button"
-                  className={`dota-top-pill dota-top-pill--roshan${
-                    state.roshanStatus === 'alive' ? ' is-alive' : ''
-                  }`}
-                  onClick={() => onOpenMedia('2d')}
-                  title="Статус Рошана"
-                >
-                  <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
-                  <span className="m-chip-lbl">{roshanText}</span>
-                </button>
-
-                <div className="m-kf-slot" aria-live="polite">
-                  <EventFeedChip entry={latestFeed} />
-                </div>
-
-                <button
-                  type="button"
-                  className={`dota-top-pill dota-top-pill--gold is-${leadSide}`}
-                  onClick={() => onOpenStats('chart')}
-                  title="Преимущество по золоту"
-                >
-                  <span className="m-chip-lbl">
-                    {leadSide === 'radiant' ? '◀ ' : ''}
-                    +{fmtGold(state.goldDiff)}
-                    {leadSide === 'dire' ? ' ▶' : ''}
-                  </span>
-                </button>
-              </div>
-
-              {/* Row 2: Teams + Series Score + Live Timer */}
-              <div className="m-ov-grid">
-                <div className="m-team m-team--radiant">
-                  <div className="m-team__logo-wrap">
-                    <div className="m-team__logo">
-                      <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
-                    </div>
+              {/* TOP ROW: Teams + Series Pips + Tertiary Kills & Map Time */}
+              <div className="dota-macro-head">
+                <div className="dmh-team dmh-team--l">
+                  <div className="dmh-logo">
+                    <img src={asset(TEAMS.radiant.logo)} alt={TEAMS.radiant.name} />
                   </div>
-                  <span className="m-team__name">{TEAMS.radiant.name}</span>
-                  <span className="m-team__rank">{TEAMS.radiant.rank}</span>
-                </div>
-
-                <div className="m-score-block">
-                  <div className="m-score-row">
+                  <div className="dmh-meta">
+                    <span className="dmh-name">{TEAMS.radiant.name}</span>
                     <div
-                      className={`m-series-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      className={`dmh-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
                       onClick={onToggleSeriesFormat}
+                      title="Тап — переключить BO3 / BO5"
                     >
                       {Array.from({ length: pipsCount }).map((_, i) => (
                         <i key={i} className={i < state.series.radiant ? 'is-won' : ''} />
                       ))}
+                      <span>
+                        {seriesFormat.toUpperCase()} · К{state.mapNumber}
+                      </span>
                     </div>
+                  </div>
+                </div>
 
-                    <div className="m-score-boxes" onClick={onToggleSeriesFormat}>
-                      <span className="m-score-box is-radiant">{state.series.radiant}</span>
-                      <span className="m-score-colon">:</span>
-                      <span className="m-score-box is-dire">{state.series.dire}</span>
-                    </div>
+                {/* Tertiary Kills & Time Cluster */}
+                <div className="dmh-center">
+                  <div className="dmh-kills" title="Убийства на текущей карте">
+                    <b>{state.kills.radiant}</b>
+                    <img src={asset('assets/dota/icons/swords.svg')} alt="" />
+                    <b>{state.kills.dire}</b>
+                  </div>
+                  <div className={`dmh-time${isPause ? ' is-pause' : ''}`}>
+                    {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
+                  </div>
+                </div>
 
+                <div className="dmh-team dmh-team--r">
+                  <div className="dmh-meta dmh-meta--r">
+                    <span className="dmh-name">{TEAMS.dire.name}</span>
                     <div
-                      className={`m-series-pips${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
+                      className={`dmh-pips dmh-pips--r${seriesFormat === 'bo5' ? ' is-bo5' : ''}`}
                       onClick={onToggleSeriesFormat}
                     >
                       {Array.from({ length: pipsCount }).map((_, i) => (
@@ -224,95 +254,182 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                       ))}
                     </div>
                   </div>
-
-                  <div className={`m-status-chip${isPause ? ' is-pause' : ''}`}>
-                    <img
-                      src={asset(isPause ? 'assets/status-timeout.svg' : 'assets/status-timer.svg')}
-                      alt=""
-                    />
-                    <span className="m-chip-lbl">{statusText}</span>
+                  <div className="dmh-logo">
+                    <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
                   </div>
-                </div>
-
-                <div className="m-team m-team--dire">
-                  <div className="m-team__logo-wrap">
-                    <div className="m-team__logo">
-                      <img src={asset(TEAMS.dire.logo)} alt={TEAMS.dire.name} />
-                    </div>
-                  </div>
-                  <span className="m-team__name">{TEAMS.dire.name}</span>
-                  <span className="m-team__rank">{TEAMS.dire.rank}</span>
                 </div>
               </div>
 
-              {/* Row 3: Map Score Chips + BO3/BO5 caption */}
-              <div className="m-ov-maps">
-                <div className="m-map-chips">
-                  {visibleMaps.map((m) => {
-                    const rVal = m.state === 'live' ? state.kills.radiant : m.radiantKills ?? 0;
-                    const dVal = m.state === 'live' ? state.kills.dire : m.direKills ?? 0;
-                    const rLead = rVal >= dVal;
+              {/* COLLAPSED-ONLY QUICK GOLD BADGE */}
+              {isCollapsed && (
+                <div className="dmh-collapsed-gold">
+                  <span>{fmtGold(radiantNW)}</span>
+                  <em className="dmh-gold-gap">
+                    {leadSide === 'radiant' ? '◀ ' : ''}
+                    +{fmtGold(state.goldDiff)}
+                    {leadSide === 'dire' ? ' ▶' : ''}
+                  </em>
+                  <span>{fmtGold(direNW)}</span>
+                </div>
+              )}
+
+              {/* #1 PRIORITY: LIVE NET WORTH MACRO GRAPH (Absolute values + Gap + Live Curve + Time) */}
+              <div
+                className="dota-nw-hero"
+                onClick={() => onOpenStats('chart')}
+                role="button"
+                tabIndex={0}
+                title="Открыть подробный график золота и опыта"
+              >
+                <div className="dota-nw-header">
+                  <div className="dota-nw-abs dota-nw-abs--l">
+                    <b className={leadSide === 'radiant' ? 'is-leading' : ''}>
+                      {fmtGold(radiantNW)}
+                    </b>
+                    <span>NW</span>
+                  </div>
+
+                  <div className="dota-nw-center-stack">
+                    <span className="dota-nw-gap-pill">
+                      {leadSide === 'radiant' ? '◀ ' : ''}
+                      +{fmtGold(state.goldDiff)}
+                      {leadSide === 'dire' ? ' ▶' : ''}
+                    </span>
+                  </div>
+
+                  <div className="dota-nw-abs dota-nw-abs--r">
+                    <span>NW</span>
+                    <b className={leadSide === 'dire' ? 'is-leading' : ''}>
+                      {fmtGold(direNW)}
+                    </b>
+                  </div>
+                </div>
+
+                <div className="dota-nw-graph-box">
+                  <svg viewBox={`0 0 ${GW} ${GH}`} className="dota-nw-svg" preserveAspectRatio="none">
+                    <defs>
+                      <clipPath id="ov-clip-top">
+                        <rect x="0" y="0" width={GW} height={GMID} />
+                      </clipPath>
+                      <clipPath id="ov-clip-bot">
+                        <rect x="0" y={GMID} width={GW} height={GH - GMID} />
+                      </clipPath>
+                      <linearGradient id="ov-grad-top" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
+                      </linearGradient>
+                      <linearGradient id="ov-grad-bot" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="#FFBE3B" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="#FFBE3B" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+
+                    <line x1={GPAD_X} y1={GMID} x2={GW - GPAD_X} y2={GMID} className="ov-nw-zero" />
+                    <path d={areaD} fill="url(#ov-grad-top)" clipPath="url(#ov-clip-top)" />
+                    <path d={areaD} fill="url(#ov-grad-bot)" clipPath="url(#ov-clip-bot)" />
+                    <path
+                      d={lineD}
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="1.9"
+                      clipPath="url(#ov-clip-top)"
+                    />
+                    <path
+                      d={lineD}
+                      fill="none"
+                      stroke="#FFBE3B"
+                      strokeWidth="1.9"
+                      clipPath="url(#ov-clip-bot)"
+                    />
+                    {lastCoord && (
+                      <circle
+                        cx={lastCoord.x}
+                        cy={lastCoord.y}
+                        r="3.2"
+                        fill={state.goldDiff >= 0 ? '#FFFFFF' : '#FFBE3B'}
+                        stroke="#141720"
+                        strokeWidth="1.2"
+                      />
+                    )}
+                  </svg>
+
+                  {/* Live event pill floated subtly inside/bottom of graph or time axis */}
+                  <div className="dota-nw-axis">
+                    <span>0&apos;</span>
+                    <div className="dota-nw-feed-inline">
+                      <EventFeedChip entry={latestFeed} />
+                    </div>
+                    <span>{midMinute}&apos;</span>
+                    <span>{fmtGameTime(state.gameTimeSec)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* #2 PRIORITY: LANE PUSH OBJECTIVES (TOP / MID / BOT T1-T2-Rax + Roshan Status) */}
+              <div
+                className="dota-lane-objectives"
+                onClick={() => onOpenMedia('2d')}
+                role="button"
+                tabIndex={0}
+                title="Открыть 2D-карту башен и объектов"
+              >
+                {/* Left Team Lane Push (Spirit pushing into Dire) */}
+                <div className="dota-lanes-col dota-lanes-col--l">
+                  {LANES.map((ln) => {
+                    const segs = getLaneSegments('radiant', ln.key);
                     return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`m-map-chip${m.state === 'live' ? ' is-live' : ''}`}
-                        onClick={() => onOpenStats('chart')}
-                      >
-                        {m.state === 'live' && <i className="m-live-dot" />}
-                        <span className="m-map-chip__name m-chip-lbl">{m.label}</span>
-                        <span
-                          className={`m-chip-lbl${!rLead && m.state === 'played' ? ' is-muted' : ''}`}
-                        >
-                          {rVal}
-                        </span>
-                        <i className="m-map-chip__sep" />
-                        <span
-                          className={`m-chip-lbl${rLead && m.state === 'played' ? ' is-muted' : ''}`}
-                        >
-                          {dVal}
-                        </span>
-                      </button>
+                      <div key={ln.key} className="dota-lane-row">
+                        <span className="dota-lane-lbl">{ln.label}</span>
+                        <div className="dota-lane-segs">
+                          {segs.map((sg) => (
+                            <i
+                              key={sg.id}
+                              className={`dota-lane-seg${sg.pushed ? ' is-pushed' : ''}${
+                                sg.id === 'rax' ? ' is-rax' : ''
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
-                <span className="m-bo-caption" onClick={onToggleSeriesFormat}>
-                  {seriesFormat.toUpperCase()} · Финал
-                </span>
-              </div>
 
-              {/* Row 4: Dota 2 Objectives Bar (Roshans · Towers · Kills | Gold | Kills · Towers · Roshans) */}
-              <div className="dota-objectives-bar">
-                <div className="dota-obj-side dota-obj-side--radiant">
-                  <span className="dota-obj-item" title="Рошаны Radiant">
-                    <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
-                    <b>{state.roshans.radiant}</b>
-                  </span>
-                  <span className="dota-obj-item" title="Снесённые башни Radiant">
-                    <img src={asset('assets/dota/icons/tower.svg')} alt="" />
+                {/* Center: Towers count + Roshan Status */}
+                <div className="dota-obj-center">
+                  <div className="dota-obj-towers-row">
                     <b>{state.towers.radiant}</b>
-                  </span>
-                  <span className="dota-obj-item is-kills" title="Убийства Radiant">
-                    <img src={asset('assets/dota/icons/swords.svg')} alt="" />
-                    <b>{state.kills.radiant}</b>
-                  </span>
+                    <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+                    <b>{state.towers.dire}</b>
+                  </div>
+                  <div
+                    className={`dota-rosh-pill${state.roshanStatus === 'alive' ? ' is-alive' : ''}`}
+                  >
+                    <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
+                    <span className="m-chip-lbl">{roshanText}</span>
+                  </div>
                 </div>
 
-                <div className="dota-obj-divider" />
-
-                <div className="dota-obj-side dota-obj-side--dire">
-                  <span className="dota-obj-item is-kills" title="Убийства Dire">
-                    <b>{state.kills.dire}</b>
-                    <img src={asset('assets/dota/icons/swords.svg')} alt="" />
-                  </span>
-                  <span className="dota-obj-item" title="Снесённые башни Dire">
-                    <b>{state.towers.dire}</b>
-                    <img src={asset('assets/dota/icons/tower.svg')} alt="" />
-                  </span>
-                  <span className="dota-obj-item" title="Рошаны Dire">
-                    <b>{state.roshans.dire}</b>
-                    <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
-                  </span>
+                {/* Right Team Lane Push (OG pushing into Radiant) */}
+                <div className="dota-lanes-col dota-lanes-col--r">
+                  {LANES.map((ln) => {
+                    const segs = getLaneSegments('dire', ln.key);
+                    return (
+                      <div key={ln.key} className="dota-lane-row dota-lane-row--r">
+                        <div className="dota-lane-segs dota-lane-segs--r">
+                          {segs.map((sg) => (
+                            <i
+                              key={sg.id}
+                              className={`dota-lane-seg${sg.pushed ? ' is-pushed' : ''}${
+                                sg.id === 'rax' ? ' is-rax' : ''
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="dota-lane-lbl">{ln.label}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </>
