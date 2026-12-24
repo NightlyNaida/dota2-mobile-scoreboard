@@ -1,7 +1,7 @@
 export type Side = 'radiant' | 'dire';
 
 export type WidgetMode = 'stats' | 'overview' | 'media';
-export type StatsSubTab = 'chart' | 'draft' | 'h2h';
+export type StatsSubTab = 'maps' | 'draft' | 'h2h';
 export type MediaSubTab = 'stream' | '2d';
 export type SeriesFormat = 'bo3' | 'bo5';
 export type MatchPhase = 'live' | 'draft' | 'pause';
@@ -68,6 +68,21 @@ export interface MapScoreEntry {
   state: 'played' | 'live' | 'upcoming';
 }
 
+export interface PastMapStatEntry {
+  id: string;
+  mapNumber: number;
+  duration: string;
+  winner: Side;
+  kills: { radiant: number; dire: number };
+  netWorth: { radiant: number; dire: number };
+  goldLead: number;
+  towers: { radiant: number; dire: number };
+  barracks: { radiant: number; dire: number };
+  roshans: { radiant: number; dire: number };
+  firstBlood: Side;
+  heroes: { radiant: string[]; dire: string[] };
+}
+
 export interface ChartPoint {
   minute: number;
   goldDiff: number; // positive = Radiant lead, negative = Dire lead
@@ -119,6 +134,7 @@ export interface DotaMatchState {
   firstBlood: Side | null;
   roshanStatus: 'alive' | 'respawn';
   roshanRespawnSec: number;
+  roshanSpawnNonce: number;
   aegisHolder: Side | null;
   draftTimerSec: number;
   draftActiveSide: Side;

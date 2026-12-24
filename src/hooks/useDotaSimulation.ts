@@ -60,7 +60,8 @@ const cloneInitial = (): DotaMatchState => ({
   xpDiff: 7900,
   firstBlood: 'radiant',
   roshanStatus: 'respawn',
-  roshanRespawnSec: 192,
+  roshanRespawnSec: 6,
+  roshanSpawnNonce: 0,
   aegisHolder: 'radiant',
   draftTimerSec: 28,
   draftActiveSide: 'radiant',
@@ -173,8 +174,8 @@ export function useDotaSimulation() {
         let finalRadiant = radiant;
         let finalDire = dire;
 
-        // Periodic organic skirmish kill every ~16s so timeline visibly densifies with live kills
-        if (nextTime % 16 === 0) {
+        // Periodic organic skirmish kill every ~11s so timeline visibly densifies & flashes live kill chip
+        if (nextTime % 11 === 0) {
           const killSide: Side = waveBias >= -4 ? 'radiant' : 'dire';
           const victimSide: Side = killSide === 'radiant' ? 'dire' : 'radiant';
           const kPool = (killSide === 'radiant' ? finalRadiant : finalDire).filter((p) => p.hp > 0);
@@ -251,6 +252,7 @@ export function useDotaSimulation() {
           gameTimeSec: nextTime,
           roshanStatus: roshAliveNow ? 'alive' : prev.roshanStatus,
           roshanRespawnSec: nextRoshSec,
+          roshanSpawnNonce: roshAliveNow ? prev.roshanSpawnNonce + 1 : prev.roshanSpawnNonce,
           kills: nextKills,
           goldDiff: finalGoldDiff,
           xpDiff: finalXpDiff,
@@ -324,7 +326,7 @@ export function useDotaSimulation() {
         killMarkers: [
           ...prev.killMarkers,
           {
-            id: `km-${Date.now()}`,
+            id: `km-live-${Date.now()}`,
             minute: curMin,
             side,
             killer: killer.name,
@@ -356,7 +358,17 @@ export function useDotaSimulation() {
   }, []);
 
   const triggerScenario = useCallback(
-    (scenario: 'roshan' | 'teamfight' | 'comeback' | 'firstblood' | 'tower' | 'draft' | 'pause') => {
+    (
+      scenario:
+        | 'roshan'
+        | 'roshan-spawn'
+        | 'teamfight'
+        | 'comeback'
+        | 'firstblood'
+        | 'tower'
+        | 'draft'
+        | 'pause',
+    ) => {
       if (scenario === 'draft') {
         setState((s) => ({ ...s, phase: 'draft', draftTimerSec: 28 }));
         return;
@@ -366,6 +378,16 @@ export function useDotaSimulation() {
         return;
       }
       setState((prev) => {
+        if (scenario === 'roshan-spawn') {
+          return {
+            ...prev,
+            phase: 'live',
+            roshanStatus: 'alive',
+            roshanRespawnSec: 0,
+            roshanSpawnNonce: prev.roshanSpawnNonce + 1,
+          };
+        }
+
         if (scenario === 'roshan') {
           const nextPlayers = applyTeamGoldDelta(prev.players, 'radiant', 2400);
           const nextGold =
@@ -481,10 +503,25 @@ export function useDotaSimulation() {
         }
 
         if (scenario === 'firstblood') {
+          const fbMin = Number((prev.gameTimeSec / 60).toFixed(2));
           return {
             ...prev,
             phase: 'live',
             firstBlood: 'radiant',
+            kills: { ...prev.kills, radiant: prev.kills.radiant + 1 },
+            killMarkers: [
+              ...prev.killMarkers,
+              {
+                id: `km-fb-${Date.now()}`,
+                minute: fbMin,
+                side: 'radiant',
+                killer: prev.players.radiant[0].name,
+                killerHero: prev.players.radiant[0].hero.avatar,
+                victim: prev.players.dire[0].name,
+                victimHero: prev.players.dire[0].hero.avatar,
+                firstBlood: true,
+              },
+            ],
             feed: [
               ...prev.feed.slice(-4),
               {

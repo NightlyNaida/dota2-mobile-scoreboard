@@ -65,13 +65,16 @@ export const SubviewHeader: React.FC<SubviewHeaderProps> = ({ state, backSide, o
 
         <div className="subview-header__center">
           <b className="is-radiant">{state.kills.radiant}</b>
-          <span
-            className={`subview-header__status${isPause ? ' is-pause' : ''}${
-              isDraft ? ' is-draft' : ''
-            }`}
-          >
-            <span className="m-chip-lbl">{statusLabel}</span>
-          </span>
+          <div className="subview-header__clock-col">
+            <span
+              className={`subview-header__status${isPause ? ' is-pause' : ''}${
+                isDraft ? ' is-draft' : ''
+              }`}
+            >
+              <span className="m-chip-lbl">{statusLabel}</span>
+            </span>
+            <span className="subview-header__map-num">{state.mapNumber} карта</span>
+          </div>
           <b className="is-dire">{state.kills.dire}</b>
         </div>
 

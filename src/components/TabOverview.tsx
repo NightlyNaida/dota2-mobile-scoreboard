@@ -44,6 +44,47 @@ function fmtAxisVal(val: number): string {
   return `${Math.round(val)}`;
 }
 
+// Analytic circular-fillet SVG path for convex polygons (matches Figma vector cornerRadius)
+function buildRoundedPolygonPath(
+  pts: Array<{ x: number; y: number; r: number }>,
+): string {
+  const n = pts.length;
+  if (n < 3) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+
+    const ax = prev.x - curr.x;
+    const ay = prev.y - curr.y;
+    const lenA = Math.hypot(ax, ay) || 1;
+    const uxA = ax / lenA;
+    const uyA = ay / lenA;
+
+    const bx = next.x - curr.x;
+    const by = next.y - curr.y;
+    const lenB = Math.hypot(bx, by) || 1;
+    const uxB = bx / lenB;
+    const uyB = by / lenB;
+
+    const cosAlpha = Math.max(-0.999, Math.min(0.999, uxA * uxB + uyA * uyB));
+    const tanHalf = Math.sqrt((1 - cosAlpha) / (1 + cosAlpha)) || 1;
+    const t = Math.min(curr.r / tanHalf, lenA * 0.48, lenB * 0.48);
+    const rEff = t * tanHalf;
+
+    const sx = curr.x + uxA * t;
+    const sy = curr.y + uyA * t;
+    const ex = curr.x + uxB * t;
+    const ey = curr.y + uyB * t;
+
+    parts.push(`${i === 0 ? 'M' : 'L'} ${sx.toFixed(2)} ${sy.toFixed(2)}`);
+    parts.push(`A ${rEff.toFixed(2)} ${rEff.toFixed(2)} 0 0 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`);
+  }
+  parts.push('Z');
+  return parts.join(' ');
+}
+
 // Fritsch-Carlson Monotone Cubic Spline -> smooth rounded peaks & valleys without overshoot
 function buildSmoothRoundedPath(pts: { x: number; y: number }[]): string {
   const n = pts.length;
@@ -192,6 +233,47 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const rightEarCurve = `M ${W} ${earY} C ${W} ${(earY + 6.667 * sy).toFixed(2)}, ${(W - 14 * sx).toFixed(2)} ${(earY + 14.167 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 16.667 * sy).toFixed(2)} C ${(W - 27 * sx).toFixed(2)} ${(earY + 19.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 24.167 * sy).toFixed(2)}, ${W - earW} ${(earY + 30 * sy).toFixed(2)} V ${(earY + 51.667 * sy).toFixed(2)} C ${W - earW} ${(earY + 56.667 * sy).toFixed(2)}, ${(W - 27 * sx).toFixed(2)} ${(earY + 62.5 * sy).toFixed(2)}, ${(W - 21 * sx).toFixed(2)} ${(earY + 65 * sy).toFixed(2)} C ${(W - 14 * sx).toFixed(2)} ${(earY + 67.5 * sy).toFixed(2)}, ${W} ${(earY + 73.333 * sy).toFixed(2)}, ${W} ${earY + earH}`;
   const rightEarFillD = `${rightEarCurve} Z`;
 
+  // 3 separate slanted objective plates below main card (Left Towers+Rax | Center Roshan | Right Rax+Towers)
+  const DOCK_H = 36;
+  const DOCK_SLANT = 5.5;
+  const DOCK_FLEX_GAP = 1; // 5.5px slant + 1px flex gap = uniform 6.5px diagonal seam!
+  const trioW = W + 2; // matches outer border-box width of .m-card--morph
+  const roshPlateW = Math.min(126, Math.max(110, Math.round(trioW * 0.34)));
+  const sidePlateW = Math.max(80, (trioW - roshPlateW - DOCK_FLEX_GAP * 2) / 2);
+
+  const leftObjPath = useMemo(
+    () =>
+      buildRoundedPolygonPath([
+        { x: 0.5, y: 0.5, r: 12 },
+        { x: sidePlateW - DOCK_SLANT - 0.5, y: 0.5, r: 8 },
+        { x: sidePlateW - 0.5, y: DOCK_H - 0.5, r: 8 },
+        { x: 0.5, y: DOCK_H - 0.5, r: 12 },
+      ]),
+    [sidePlateW],
+  );
+
+  const roshObjPath = useMemo(
+    () =>
+      buildRoundedPolygonPath([
+        { x: 0.5, y: 0.5, r: 8 },
+        { x: roshPlateW - 0.5, y: 0.5, r: 8 },
+        { x: roshPlateW - DOCK_SLANT - 0.5, y: DOCK_H - 0.5, r: 8 },
+        { x: DOCK_SLANT + 0.5, y: DOCK_H - 0.5, r: 8 },
+      ]),
+    [roshPlateW],
+  );
+
+  const rightObjPath = useMemo(
+    () =>
+      buildRoundedPolygonPath([
+        { x: DOCK_SLANT + 0.5, y: 0.5, r: 8 },
+        { x: sidePlateW - 0.5, y: 0.5, r: 12 },
+        { x: sidePlateW - 0.5, y: DOCK_H - 0.5, r: 12 },
+        { x: 0.5, y: DOCK_H - 0.5, r: 8 },
+      ]),
+    [sidePlateW],
+  );
+
   // ==================== ZOOM, FREE EDGE-OVERSCROLL PAN & MAGNETIC CURSOR ====================
   // panCenterMin = minute located at PLOT_CENTER_X when zoomed!
   // Allowed range: [-spanMin * 0.2 .. liveMin + spanMin * 0.2] so 0:00 can be dragged WELL PAST CENTER to the right,
@@ -201,6 +283,15 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const [isPanning, setIsPanning] = useState(false);
   const [cursorMin, setCursorMin] = useState<number | null>(null);
   const [snappedKillId, setSnappedKillId] = useState<string | null>(null);
+  const [isCursorPinned, setIsCursorPinned] = useState<boolean>(false);
+
+  const resetChartView = () => {
+    setZoom(1);
+    setPanCenterMin(null);
+    setCursorMin(null);
+    setSnappedKillId(null);
+    setIsCursorPinned(false);
+  };
 
   const liveMin = Math.max(2, state.gameTimeSec / 60);
   const isZoomed = zoom > 1.02;
@@ -355,6 +446,46 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     [snappedKillId, visibleKills],
   );
 
+  // Transient live-kill spotlight on chart (~2.9s when a new kill arrives, then rolls back to Net Worth)
+  const [liveKillAlertId, setLiveKillAlertId] = useState<string | null>(null);
+  const lastSeenKillIdRef = useRef<string | null>(
+    state.killMarkers[state.killMarkers.length - 1]?.id ?? null,
+  );
+  const liveKillTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const latest = state.killMarkers[state.killMarkers.length - 1];
+    if (!latest) return;
+    if (latest.id === lastSeenKillIdRef.current) return;
+    lastSeenKillIdRef.current = latest.id;
+
+    // Only spotlight newly spawned live kills (ignore reset back to static initial km-35)
+    const isNewLiveKill =
+      latest.id.startsWith('km-sim-') ||
+      latest.id.startsWith('km-live-') ||
+      latest.id.startsWith('km-tf') ||
+      latest.id.startsWith('km-fb-');
+    if (!isNewLiveKill) {
+      setLiveKillAlertId(null);
+      return;
+    }
+
+    setLiveKillAlertId(latest.id);
+    if (liveKillTimerRef.current !== null) {
+      window.clearTimeout(liveKillTimerRef.current);
+    }
+    liveKillTimerRef.current = window.setTimeout(() => {
+      setLiveKillAlertId((cur) => (cur === latest.id ? null : cur));
+      liveKillTimerRef.current = null;
+    }, 2900);
+  }, [state.killMarkers]);
+
+  useEffect(() => {
+    return () => {
+      if (liveKillTimerRef.current !== null) window.clearTimeout(liveKillTimerRef.current);
+    };
+  }, []);
+
   // Active cursor minute (clamped cleanly to [0 .. liveMin] so curve dot always rides on real match data!)
   const rawActiveMin = snappedKill
     ? snappedKill.minute
@@ -366,10 +497,20 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   const activeMin = Math.max(0, Math.min(liveMin, rawActiveMin));
 
   const isInspecting = snappedKill !== null || cursorMin !== null || !isFollowingLive;
+
+  const liveAlertKill: (KillMarker & { x: number; yRail: number }) | null = useMemo(
+    () =>
+      !isInspecting && isFollowingLive && liveKillAlertId
+        ? visibleKills.find((k) => k.id === liveKillAlertId) ?? null
+        : null,
+    [isInspecting, isFollowingLive, liveKillAlertId, visibleKills],
+  );
+  const activeKill = snappedKill ?? liveAlertKill;
+
   const activeGold =
     !isInspecting && isFollowingLive ? state.goldDiff : Math.round(goldAtMin(activeMin));
   const activeLeadSide: Side = activeGold >= 0 ? 'radiant' : 'dire';
-  const activeX = xOfMin(activeMin);
+  const activeX = activeKill ? activeKill.x : xOfMin(activeMin);
   const activeY = yOfGold(activeGold);
   const activeYPct = (activeY / H) * 100;
   const pillOnLeft = activeX > W * 0.5;
@@ -554,10 +695,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     if (now - lastTapRef.current.time < 280 && Math.abs(e.clientX - lastTapRef.current.x) < 24) {
       lastTapRef.current = { time: 0, x: 0 };
       if (isZoomed) {
-        setZoom(1);
-        setPanCenterMin(null);
-        setCursorMin(null);
-        setSnappedKillId(null);
+        resetChartView();
       } else {
         const ratio = Math.max(0, Math.min(1, (localX - X_PLOT_LEFT) / PLOT_W));
         const anchorMin = viewStartMin + ratio * (viewEndMin - viewStartMin);
@@ -582,6 +720,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
     };
 
     if (mode === 'scrub') {
+      if (e.pointerType !== 'mouse') setIsCursorPinned(true);
       updateMagneticCursorFromPoint(localX, localY);
     } else {
       setIsPanning(true);
@@ -652,11 +791,14 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && !gestureRef.current.active) {
+    if (e.pointerType === 'mouse' && !gestureRef.current.active && !isCursorPinned) {
       setCursorMin(null);
       setSnappedKillId(null);
     }
   };
+
+  const isChartModified = isZoomed || panCenterMin !== null || isCursorPinned;
+  const resetBtnAtTop = activeX > W * 0.54 && activeY > Y_MID + 6;
 
   const fxClass =
     state.fx === 'roshan'
@@ -715,10 +857,10 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
       {!forBlurPass && (
         <line
           x1={activeX}
-          y1={snappedKill?.side === 'radiant' ? Y_KILL_TOP : Y_TOP}
+          y1={activeKill?.side === 'radiant' ? Y_KILL_TOP : Y_TOP}
           x2={activeX}
-          y2={snappedKill?.side === 'dire' ? Y_KILL_BOT : Y_BOT}
-          className={`ov-nw-now-line${snappedKill ? ` is-snapped is-${snappedKill.side}` : ''}`}
+          y2={activeKill?.side === 'dire' ? Y_KILL_BOT : Y_BOT}
+          className={`ov-nw-now-line${activeKill ? ` is-snapped is-${activeKill.side}` : ''}`}
         />
       )}
 
@@ -817,15 +959,29 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
               <g className="ov-kill-rails">
                 {visibleKills.map((km) => {
                   const color = km.side === 'radiant' ? RAD_GREEN : DIRE_RED;
-                  const isSnap = snappedKill?.id === km.id;
+                  const isSnap = activeKill?.id === km.id;
+                  const isLiveSpawn = liveAlertKill?.id === km.id;
                   const w = isSnap ? 3.8 : 2.4;
                   const h = isSnap ? 9.4 : km.firstBlood ? 7.8 : 6.2;
                   return (
                     <g
                       key={km.id}
-                      className={`dota-kill-node${isSnap ? ' is-selected' : ''}`}
+                      className={`dota-kill-node${isSnap ? ' is-selected' : ''}${
+                        isLiveSpawn ? ' is-live-spawn' : ''
+                      }`}
                       transform={`translate(${km.x.toFixed(1)}, ${km.yRail.toFixed(1)})`}
                     >
+                      {isLiveSpawn && (
+                        <circle
+                          cx={0}
+                          cy={0}
+                          r={3.5}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth="1.5"
+                          className="ov-kill-ping"
+                        />
+                      )}
                       {isSnap && (
                         <rect
                           x={-w / 2 - 2}
@@ -834,7 +990,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                           height={h + 4}
                           rx={3.5}
                           fill={color}
-                          fillOpacity="0.26"
+                          fillOpacity="0.28"
                         />
                       )}
                       <rect
@@ -845,6 +1001,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                         rx={w / 2}
                         fill={color}
                         fillOpacity={isSnap ? '1' : '0.86'}
+                        className={isLiveSpawn ? 'ov-kill-bar-pop' : undefined}
                       />
                     </g>
                   );
@@ -876,7 +1033,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
               <span
                 className={`dota-nw-live-dot is-${
-                  snappedKill ? snappedKill.side : activeLeadSide
+                  activeKill ? activeKill.side : activeLeadSide
                 }${isInspecting ? ' is-scrubbed' : ''}`}
                 style={{ left: `${(activeX / W) * 100}%`, top: `${activeYPct}%` }}
                 aria-hidden="true"
@@ -884,54 +1041,59 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
               <div
                 className={`dota-nw-attached-pill is-${
-                  snappedKill ? snappedKill.side : activeLeadSide
-                }${pillOnLeft ? ' is-left' : ''}${snappedKill ? ' is-kill' : ''}${
-                  isPanning || cursorMin !== null ? ' is-panning' : ''
-                }`}
+                  activeKill ? activeKill.side : activeLeadSide
+                }${pillOnLeft ? ' is-left' : ''}${activeKill ? ' is-kill' : ''}${
+                  liveAlertKill ? ' is-live-alert' : ''
+                }${isPanning || cursorMin !== null ? ' is-panning' : ''}`}
                 style={{
                   left: `${((pillOnLeft ? activeX - 9 : activeX + 9) / W) * 100}%`,
                   top: `${Math.min(68, Math.max(25, activeYPct))}%`,
                 }}
               >
-                {snappedKill ? (
-                  <>
-                    {snappedKill.firstBlood && (
+                <span
+                  key={activeKill ? activeKill.id : 'nw-steady'}
+                  className="dnap-content-swap"
+                >
+                  {activeKill ? (
+                    <>
+                      {activeKill.firstBlood && (
+                        <img
+                          src={asset('assets/dota/icons/first-blood.svg')}
+                          alt="FB"
+                          className="dnap-fb"
+                        />
+                      )}
+                      <img src={asset(activeKill.killerHero)} alt="" className="dnap-hero" />
+                      <span className="dnap-killer">{activeKill.killer}</span>
                       <img
-                        src={asset('assets/dota/icons/first-blood.svg')}
-                        alt="FB"
-                        className="dnap-fb"
+                        src={asset('assets/dota/icons/swords.svg')}
+                        alt=""
+                        className="dnap-swords-ico"
                       />
-                    )}
-                    <img src={asset(snappedKill.killerHero)} alt="" className="dnap-hero" />
-                    <span className="dnap-killer">{snappedKill.killer}</span>
-                    <img
-                      src={asset('assets/dota/icons/swords.svg')}
-                      alt=""
-                      className="dnap-swords-ico"
-                    />
-                    <span className="dnap-victim">{snappedKill.victim}</span>
-                    <img
-                      src={asset(snappedKill.victimHero)}
-                      alt=""
-                      className="dnap-hero is-victim"
-                    />
-                    <span className="dota-nw-attached-pill__min">
-                      {fmtGameTime(Math.round(snappedKill.minute * 60))}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="dota-nw-attached-pill__val">
-                      +{fmtGold(activeGold)}
-                    </span>
-                    <span className="dota-nw-attached-pill__team">
-                      {TEAMS[activeLeadSide].shortName}
-                    </span>
-                    <span className="dota-nw-attached-pill__min">
-                      {Math.round(activeMin)}&apos;
-                    </span>
-                  </>
-                )}
+                      <span className="dnap-victim">{activeKill.victim}</span>
+                      <img
+                        src={asset(activeKill.victimHero)}
+                        alt=""
+                        className="dnap-hero is-victim"
+                      />
+                      <span className="dota-nw-attached-pill__min">
+                        {fmtGameTime(Math.round(activeKill.minute * 60))}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="dota-nw-attached-pill__val">
+                        +{fmtGold(activeGold)}
+                      </span>
+                      <span className="dota-nw-attached-pill__team">
+                        {TEAMS[activeLeadSide].shortName}
+                      </span>
+                      <span className="dota-nw-attached-pill__min">
+                        {Math.round(activeMin)}&apos;
+                      </span>
+                    </>
+                  )}
+                </span>
               </div>
 
               <div className="dota-nw-time-axis" aria-hidden="true">
@@ -948,6 +1110,39 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                   );
                 })}
               </div>
+
+              {/* Reset Chart to Default View button (appears when zoomed, panned, or touch-scrubbed) */}
+              <button
+                type="button"
+                className={`dota-nw-reset-btn${isChartModified ? ' is-visible' : ''}${
+                  resetBtnAtTop ? ' is-top' : ''
+                }`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  resetChartView();
+                }}
+                aria-label="Вернуть график к стандартному виду"
+                title="Вернуть график к стандартному виду"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.2 8a4.8 4.8 0 1 0 1.35-3.35L3 6.2"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M3 3.1v3.1h3.1"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
             </div>
           </div>
         )}
@@ -1055,9 +1250,14 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
 
                     <b>{state.kills.radiant}</b>
 
-                    <span className={`dmh-time${isPause ? ' is-pause' : ''}`}>
-                      {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
-                    </span>
+                    <div className="dmh-clock-col">
+                      <span className={`dmh-time${isPause ? ' is-pause' : ''}`}>
+                        {isPause ? 'Пауза' : fmtGameTime(state.gameTimeSec)}
+                      </span>
+                      {!isCollapsed && (
+                        <span className="dmh-map-num">{state.mapNumber} карта</span>
+                      )}
+                    </div>
 
                     <b>{state.kills.dire}</b>
 
@@ -1161,7 +1361,7 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
                     ? { top: `${earY}px`, width: `${earW}px`, height: `${earH}px`, left: 0 }
                     : undefined
                 }
-                onClick={() => onOpenStats('chart')}
+                onClick={() => onOpenStats('maps')}
               />
               <EdgeEarHandle
                 side="right"
@@ -1285,45 +1485,185 @@ export const TabOverview: React.FC<TabOverviewProps> = ({
         )}
       </div>
 
-      {/* SEPARATE BOTTOM OBJECTIVES PLATE (Towers, Roshan & Barracks — outside main card!) */}
+      {/* 3 SEPARATE SLANTED OBJECTIVES PLATES (Left Towers+Rax | Center Roshan | Right Rax+Towers) */}
       <div
-        className={`dota-objectives-dock${isCollapsed ? ' is-collapsed' : ''}`}
-        onClick={() => onOpenMedia('2d')}
-        role="button"
-        tabIndex={0}
+        className={`dota-objectives-trio${isCollapsed ? ' is-collapsed' : ''}`}
         aria-hidden={isCollapsed}
-        title="Открыть 2D-карту башен, казарм и Рошана"
       >
-        <div className="dod-side dod-side--l">
-          <span className="dod-stat" title="Снесённые башни врага">
-            <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
-            <b>{state.towers.radiant}</b>
-          </span>
-          <i className="dod-dot" />
-          <span className="dod-stat" title="Снесённые стороны казарм">
-            <em>Казармы</em>
-            <b>{radiantRaxTaken}</b>
-          </span>
-        </div>
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+          <defs>
+            <linearGradient id="dod-plate-stroke" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(255, 255, 255, 0.13)" />
+              <stop offset="100%" stopColor="rgba(255, 255, 255, 0.05)" />
+            </linearGradient>
+            <linearGradient id="dod-rosh-alive-stroke" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(255, 255, 255, 0.22)" />
+              <stop offset="100%" stopColor="rgba(255, 255, 255, 0.08)" />
+            </linearGradient>
+          </defs>
+        </svg>
 
-        <div
-          className={`dod-roshan${state.roshanStatus === 'alive' ? ' is-alive' : ''}`}
+        {/* Left Team Plate: Towers + Barracks */}
+        <button
+          type="button"
+          className="dod-plate dod-plate--side dod-plate--l"
+          onClick={() => onOpenMedia('2d')}
+          title="Открыть 2D-карту башен, казарм и Рошана"
         >
-          <img src={asset('assets/dota/icons/roshan.svg')} alt="" />
-          <span>{roshanText}</span>
-        </div>
+          <svg
+            className="dod-plate__svg"
+            viewBox={`0 0 ${sidePlateW} ${DOCK_H}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              className="dod-plate__shape"
+              d={leftObjPath}
+              stroke="url(#dod-plate-stroke)"
+              strokeWidth="1"
+            />
+          </svg>
+          <span className="dod-plate__inner">
+            <span className="dod-stat" title="Снесённые башни врага">
+              <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+              <b className="dod-cap-txt">{state.towers.radiant}</b>
+            </span>
+            <span className="dod-stat" title="Снесённые казармы врага">
+              <img src={asset('assets/dota/icons/barracks.svg')} alt="Казармы" />
+              <b className="dod-cap-txt">{radiantRaxTaken}</b>
+            </span>
+          </span>
+        </button>
 
-        <div className="dod-side dod-side--r">
-          <span className="dod-stat" title="Снесённые стороны казарм">
-            <b>{direRaxTaken}</b>
-            <em>Казармы</em>
+        {/* Center Keystone Plate: Roshan */}
+        <button
+          type="button"
+          className={`dod-plate dod-plate--roshan${
+            state.roshanStatus === 'alive' ? ' is-alive' : ''
+          }`}
+          style={{ width: `${roshPlateW}px` }}
+          onClick={() => onOpenMedia('2d')}
+          title="Открыть 2D-карту (Рошан)"
+        >
+          <svg
+            className="dod-plate__svg"
+            viewBox={`0 0 ${roshPlateW} ${DOCK_H}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="dod-rosh-plate-clip">
+                <path d={roshObjPath} />
+              </clipPath>
+            </defs>
+            <path
+              className="dod-plate__shape"
+              d={roshObjPath}
+              stroke={
+                state.roshanStatus === 'alive'
+                  ? 'url(#dod-rosh-alive-stroke)'
+                  : 'url(#dod-plate-stroke)'
+              }
+              strokeWidth="1"
+            />
+            {state.roshanStatus === 'alive' && state.roshanSpawnNonce > 0 && (
+              <g
+                key={`rosh-fx-${state.roshanSpawnNonce}`}
+                clipPath="url(#dod-rosh-plate-clip)"
+              >
+                <path d={roshObjPath} className="dod-rosh-flash" />
+                <circle
+                  cx={roshPlateW / 2}
+                  cy={DOCK_H / 2}
+                  r="6"
+                  className="dod-rosh-wave"
+                />
+                <path
+                  d={roshObjPath}
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.55)"
+                  strokeWidth="1.25"
+                  className="dod-rosh-rim-flash"
+                />
+              </g>
+            )}
+          </svg>
+          <span className="dod-plate__inner dod-plate__inner--rosh">
+            <img
+              key={`rosh-ico-${state.roshanStatus}-${
+                state.roshanStatus === 'alive' ? state.roshanSpawnNonce : 0
+              }`}
+              src={asset('assets/dota/icons/roshan.svg')}
+              alt=""
+              className={`dod-rosh-ico${
+                state.roshanStatus === 'alive' && state.roshanSpawnNonce > 0
+                  ? ' is-spawning'
+                  : ''
+              }`}
+            />
+            <span
+              key={`rosh-lbl-${state.roshanStatus}-${
+                state.roshanStatus === 'alive' ? state.roshanSpawnNonce : 0
+              }`}
+              className={`dod-rosh-lbl-wrap${
+                state.roshanStatus === 'alive' && state.roshanSpawnNonce > 0
+                  ? ' is-spawning'
+                  : state.roshanStatus === 'respawn' && state.roshanSpawnNonce > 0
+                    ? ' is-respawning'
+                    : ''
+              }`}
+            >
+              {state.roshanStatus === 'alive' && state.roshanSpawnNonce > 0 ? (
+                <em className="dod-rosh-chars" aria-label={roshanText}>
+                  {Array.from(roshanText).map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className="dod-rosh-ch dod-cap-txt"
+                      style={{ '--ch-i': idx } as React.CSSProperties}
+                      aria-hidden="true"
+                    >
+                      {ch === ' ' ? '\u00A0' : ch}
+                    </span>
+                  ))}
+                </em>
+              ) : (
+                <em className="dod-cap-txt">{roshanText}</em>
+              )}
+            </span>
           </span>
-          <i className="dod-dot" />
-          <span className="dod-stat" title="Снесённые башни врага">
-            <b>{state.towers.dire}</b>
-            <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+        </button>
+
+        {/* Right Team Plate: Barracks + Towers */}
+        <button
+          type="button"
+          className="dod-plate dod-plate--side dod-plate--r"
+          onClick={() => onOpenMedia('2d')}
+          title="Открыть 2D-карту башен, казарм и Рошана"
+        >
+          <svg
+            className="dod-plate__svg"
+            viewBox={`0 0 ${sidePlateW} ${DOCK_H}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              className="dod-plate__shape"
+              d={rightObjPath}
+              stroke="url(#dod-plate-stroke)"
+              strokeWidth="1"
+            />
+          </svg>
+          <span className="dod-plate__inner">
+            <span className="dod-stat" title="Снесённые казармы врага">
+              <b className="dod-cap-txt">{direRaxTaken}</b>
+              <img src={asset('assets/dota/icons/barracks.svg')} alt="Казармы" />
+            </span>
+            <span className="dod-stat" title="Снесённые башни врага">
+              <b className="dod-cap-txt">{state.towers.dire}</b>
+              <img src={asset('assets/dota/icons/tower.svg')} alt="Башни" />
+            </span>
           </span>
-        </div>
+        </button>
       </div>
     </div>
   );

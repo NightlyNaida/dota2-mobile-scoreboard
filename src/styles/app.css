@@ -197,6 +197,13 @@ img { display: block; }
   padding: 0 8px 6px;
   display: flex;
   flex-direction: column;
+  visibility: visible;
+  transition: visibility 0s linear 0s;
+}
+.carousel-slide.is-offscreen {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.38s;
 }
 
 .stage-slot {
@@ -750,6 +757,12 @@ img { display: block; }
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+.dmh-clock-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5px;
+}
 .dmh-time {
   font-size: 10px;
   font-weight: 700;
@@ -763,6 +776,13 @@ img { display: block; }
 .dmh-time.is-pause {
   background: rgba(255, 190, 59, 0.22);
   color: #ffe29a;
+}
+.dmh-map-num {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.44);
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* #1 PRIORITY: FULL-BLEED NET WORTH GRAPH (fixed 238px height — zero resize thrash on 5v5 open!) */
@@ -790,7 +810,50 @@ img { display: block; }
   inset: 0;
   pointer-events: none;
 }
-.dota-nw-hud .dota-nw-zoom-bar { pointer-events: auto; }
+.dota-nw-reset-btn {
+  position: absolute;
+  right: 35px;
+  bottom: 80px;
+  z-index: 7;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(20, 24, 34, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.92);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.82);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease;
+}
+.dota-nw-reset-btn.is-top {
+  bottom: 154px;
+}
+.dota-nw-reset-btn.is-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+.dota-nw-reset-btn:hover {
+  background: rgba(30, 36, 50, 0.95);
+  color: #ffffff;
+}
+.dota-nw-reset-btn:active {
+  transform: scale(0.92);
+}
+.dota-nw-reset-btn svg {
+  width: 13px;
+  height: 13px;
+}
 .dota-nw-bg-svg {
   position: absolute;
   inset: 0;
@@ -974,6 +1037,55 @@ img { display: block; }
   padding: 0 6px;
   gap: 3.5px;
 }
+.dnap-content-swap {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  animation: dnap-content-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes dnap-content-in {
+  0% {
+    opacity: 0;
+    transform: translateY(3px) scale(0.96);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.ov-kill-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ov-kill-ping-out 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
+}
+@keyframes ov-kill-ping-out {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.ov-kill-bar-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ov-kill-bar-in 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+@keyframes ov-kill-bar-in {
+  0% {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
 .dota-nw-attached-pill.is-left {
   transform: translate(-100%, -50%);
 }
@@ -1102,106 +1214,274 @@ img { display: block; }
   cursor: pointer;
 }
 
-/* ==================== SEPARATE BOTTOM OBJECTIVES PLATE (below main card!) ==================== */
-.dota-objectives-dock {
+/* ==================== 3 SEPARATE SLANTED OBJECTIVES PLATES (below main card!) ==================== */
+.dota-objectives-trio {
+  position: relative;
   height: 36px;
   flex-shrink: 0;
-  padding: 0 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
+  display: flex;
+  align-items: stretch;
+  gap: 1px; /* + 5.5px SVG trapezoid slant = uniform 6.5px parallel diagonal seam */
   transition:
     opacity 0.24s ease,
-    height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    padding 0.3s ease,
-    border-width 0.24s ease;
+    height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.dota-objectives-dock:hover {
-  background: rgba(255, 255, 255, 0.09);
-}
-.dota-objectives-dock.is-collapsed {
+.dota-objectives-trio.is-collapsed {
   height: 0;
   opacity: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  border-width: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.dod-side {
+
+.dod-plate {
+  position: relative;
+  height: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease;
+}
+.dod-plate--side {
+  flex: 1 1 0;
   min-width: 0;
 }
-.dod-side--r {
-  justify-content: flex-end;
+.dod-plate--roshan {
+  flex-shrink: 0;
 }
+.dod-plate:active {
+  transform: scale(0.98);
+}
+
+.dod-plate__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.dod-plate__shape {
+  fill: rgba(255, 255, 255, 0.062);
+  transition: fill 0.18s ease;
+}
+.dod-plate:hover .dod-plate__shape {
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.dod-plate__inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-width: 0;
+}
+.dod-plate--l .dod-plate__inner {
+  padding-right: 3px; /* optical center inside left trapezoid */
+}
+.dod-plate--r .dod-plate__inner {
+  padding-left: 3px; /* optical center inside right trapezoid */
+}
+
+/* Exact cap-height optical centering for Gilroy digits & labels next to 24x24 icons */
+.dod-cap-txt {
+  display: inline-block;
+  font-style: normal;
+  line-height: 1;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+@supports not (text-box-trim: trim-both) {
+  .dod-cap-txt {
+    transform: translateY(0.5px);
+  }
+  @supports (-webkit-touch-callout: none) {
+    .dod-cap-txt {
+      transform: translateY(0.08em);
+    }
+  }
+}
+
 .dod-stat {
   display: inline-flex;
   align-items: center;
-  gap: 3.5px;
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.88);
+  gap: 4.5px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.92);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
   white-space: nowrap;
 }
 .dod-stat img {
-  width: 10.5px;
-  height: 10.5px;
-  opacity: 0.72;
-}
-.dod-stat em {
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.44);
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.74;
 }
 .dod-stat b {
   font-weight: 700;
   color: #ffffff;
 }
-.dod-dot {
-  width: 2.5px;
-  height: 2.5px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  flex-shrink: 0;
+
+.dod-plate__inner--rosh {
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 0.28s ease;
 }
-.dod-roshan {
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+.dod-rosh-ico {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.48;
+  transition: opacity 0.28s ease, filter 0.28s ease;
+}
+.dod-rosh-lbl-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 4.5px;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
-.dod-roshan img {
-  width: 10.5px;
-  height: 10.5px;
-  opacity: 0.88;
+@supports not (text-box-trim: trim-both) {
+  .dod-rosh-lbl-wrap.is-spawning {
+    transform: translateY(0.5px);
+  }
+  @supports (-webkit-touch-callout: none) {
+    .dod-rosh-lbl-wrap.is-spawning {
+      transform: translateY(0.08em);
+    }
+  }
 }
-.dod-roshan.is-alive {
-  background: rgba(185, 128, 255, 0.22);
-  border-color: rgba(185, 128, 255, 0.5);
-  color: #ead6ff;
+.dod-rosh-chars {
+  display: inline-flex;
+  align-items: center;
+  font-style: normal;
 }
-.dod-roshan.is-alive img {
-  opacity: 1;
+
+.dod-plate--roshan .dod-plate__shape {
+  transition: fill 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dod-plate--roshan.is-alive .dod-plate__shape {
+  fill: rgba(255, 255, 255, 0.082);
+}
+.dod-plate--roshan.is-alive:hover .dod-plate__shape {
+  fill: rgba(255, 255, 255, 0.12);
+}
+.dod-plate--roshan.is-alive .dod-plate__inner--rosh {
+  color: #ffffff;
+}
+.dod-plate--roshan.is-alive .dod-rosh-ico {
+  opacity: 0.96;
+}
+
+/* ==================== ROSHAN SPAWN IN-PLATE ANIMATION (1. Icon -> 2. Wave -> 3. Side Text) ==================== */
+.dod-rosh-ico.is-spawning {
+  animation: dod-rosh-ico-spawn 0.86s both;
+}
+@keyframes dod-rosh-ico-spawn {
+  0% {
+    opacity: 0;
+    transform: translateX(28.5px) scale(0.38);
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  26% {
+    opacity: 1;
+    transform: translateX(28.5px) scale(1.12);
+    filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.75));
+    animation-timing-function: ease-out;
+  }
+  38% {
+    opacity: 1;
+    transform: translateX(28.5px) scale(1);
+    filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.42));
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translateX(0) scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+  }
+}
+
+.dod-rosh-ch {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+  animation: dod-rosh-ch-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(0.32s + var(--ch-i, 0) * 0.026s);
+}
+@keyframes dod-rosh-ch-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px) translateY(2px) scale(0.86);
+    filter: blur(3.5px);
+  }
+  58% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.dod-rosh-lbl-wrap.is-respawning {
+  animation: dod-rosh-lbl-respawn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes dod-rosh-lbl-respawn {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dod-rosh-flash {
+  fill: rgba(255, 255, 255, 0.14);
+  animation: dod-rosh-flash-out 0.64s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+@keyframes dod-rosh-flash-out {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.dod-rosh-wave {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.68);
+  stroke-width: 1.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dod-rosh-wave-expand 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+@keyframes dod-rosh-wave-expand {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.86;
+  }
+  100% {
+    transform: scale(13.5);
+    opacity: 0;
+  }
+}
+
+.dod-rosh-rim-flash {
+  animation: dod-rosh-flash-out 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
 }
 
 .dhe-center-gap {
@@ -1482,14 +1762,15 @@ img { display: block; }
   height: 62px;
   border-radius: 7px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 .dota-draft-slot.is-picking {
-  border-color: rgba(255, 255, 255, 0.75);
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.22);
+  background: rgba(8, 10, 16, 0.72);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
 }
-.dota-draft-slot img {
+.dota-draft-slot > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1515,10 +1796,25 @@ img { display: block; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
 }
-.dota-draft-empty img { width: 18px; height: 18px; opacity: 0.45; object-fit: contain; }
-.dota-draft-empty em { font-style: normal; font-size: 9px; font-weight: 700; color: #fff; }
+.dota-draft-empty img {
+  width: 13px;
+  height: 13px;
+  opacity: 0.22;
+  object-fit: contain;
+}
+.dota-draft-slot.is-picking .dota-draft-empty img {
+  opacity: 0.68;
+}
+.dota-draft-empty em {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.88);
+  font-variant-numeric: tabular-nums;
+}
 .dota-draft-bans {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -1919,8 +2215,14 @@ img { display: block; }
 .subview-header__center b { font-size: 13px; }
 .subview-header__center .is-radiant { color: #fff; }
 .subview-header__center .is-dire { color: #fff; }
+.subview-header__clock-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
 .subview-header__status {
-  height: 19px;
+  height: 17px;
   padding: 0 7px;
   border-radius: 999px;
   background: rgba(9, 10, 12, 0.5);
@@ -1932,6 +2234,13 @@ img { display: block; }
 }
 .subview-header__status.is-pause { background: rgba(255, 190, 59, 0.25); color: #ffe29a; }
 .subview-header__status img { width: 10px; height: 10px; }
+.subview-header__map-num {
+  font-size: 8px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.46);
+  line-height: 1;
+  white-space: nowrap;
+}
 
 .subview-back-tile {
   width: 34px;
@@ -1948,7 +2257,7 @@ img { display: block; }
 .subview-back-tile:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 .subview-back-tile svg { width: 15px; height: 15px; }
 
-/* ==================== STATS SLIDE (CHART, DRAFT, H2H) ==================== */
+/* ==================== STATS SLIDE (PAST MAPS, DRAFT, H2H) ==================== */
 .stats-body-fill {
   flex: 1 1 0;
   min-height: 0;
@@ -1957,66 +2266,177 @@ img { display: block; }
   gap: 6px;
 }
 
-.dota-chart-top {
-  display: flex;
-  align-items: center;
+.dota-past-maps {
   justify-content: space-between;
-  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
-.dota-metric-chips {
-  display: flex;
-  gap: 5px;
-}
-.dota-metric-chip {
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--glass-soft);
-  border: 1px solid var(--glass-border);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.58);
-}
-.dota-metric-chip.is-active {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: var(--glass-border-hi);
-  color: #fff;
-}
-.dota-chart-readout {
-  font-size: 11px;
-  font-weight: 700;
-}
-.dota-chart-readout span { font-weight: 500; color: rgba(255, 255, 255, 0.5); }
-.dota-chart-readout.is-radiant b { color: #fff; }
-.dota-chart-readout.is-dire b { color: var(--gold); }
+.dota-past-maps::-webkit-scrollbar { display: none; }
 
-.dota-chart-card {
+.dota-pmap-card {
   flex: 1 1 0;
   min-height: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--glass-soft);
   border: 1px solid var(--glass-border);
-  padding: 8px 10px 6px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 6px;
 }
-.dota-chart-svg {
-  width: 100%;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: visible;
+
+.dpm-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
 }
-.chart-grid { stroke: rgba(255, 255, 255, 0.08); stroke-dasharray: 3 3; stroke-width: 1; }
-.chart-zero { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; }
-.chart-event-pt { cursor: pointer; }
-.dota-chart-axis {
+.dpm-heroes {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+  opacity: 0.72;
+}
+.dpm-heroes.is-winner {
+  opacity: 1;
+}
+.dpm-heroes--r {
+  justify-content: flex-end;
+}
+.dpm-hero-ava {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+.dpm-hero-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dpm-score-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.dpm-meta {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dpm-kills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.dpm-kills b {
+  font-weight: 700;
+}
+.dpm-kills b.is-win {
+  color: #ffffff;
+}
+.dpm-kills b.is-loss {
+  color: rgba(255, 255, 255, 0.42);
+}
+.dpm-kills i {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.dpm-foot {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.dpm-macro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dpm-macro--r {
+  justify-content: flex-end;
+}
+.dpm-nw {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 9.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.52);
-  padding-top: 2px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.dpm-macro.is-win .dpm-nw {
+  color: rgba(255, 255, 255, 0.85);
+}
+.dpm-nw em {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #38d97a;
+}
+.dpm-macro--r.is-win .dpm-nw em {
+  color: #ff4d5e;
+}
+
+.dpm-obj {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.72);
+}
+.dpm-obj img {
+  display: block;
+  width: 10.5px;
+  height: 10.5px;
+  opacity: 0.62;
+  flex-shrink: 0;
+}
+.dpm-obj b {
+  font-weight: 700;
+}
+
+.dpm-win-chip {
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.dpm-win-chip img {
+  width: 11px;
+  height: 11px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 /* Draft Stats subtab */
@@ -2195,7 +2615,8 @@ img { display: block; }
   position: absolute;
   inset: 0;
   z-index: 1;
-  pointer-events: none;
+  display: flex;
+  padding: 0;
 }
 .stage-media .subview-header-row,
 .stage-media .stats-bottom-bar {
@@ -2204,32 +2625,91 @@ img { display: block; }
 }
 .radar-vector-box {
   position: relative;
+  flex: 1 1 0;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
+  background: transparent;
+  border: 0;
   touch-action: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 84%, transparent 100%);
+  cursor: grab;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 7%,
+    #000 17%,
+    #000 84%,
+    rgba(0, 0, 0, 0.32) 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.32) 7%,
+    #000 17%,
+    #000 84%,
+    rgba(0, 0, 0, 0.32) 94%,
+    transparent 100%
+  );
+}
+.radar-vector-box.is-moving {
+  cursor: grabbing;
 }
 .radar-pan-canvas {
+  width: 100%;
+  height: 100%;
+  padding: 44px 0 34px;
+  display: grid;
+  place-items: center;
+  transform-origin: center center;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.radar-pan-canvas.is-moving { transition: none; }
+.radar-pan-canvas.is-moving {
+  transition: none;
+}
 
-.dota-map-square {
+.dota-map-frameless {
   position: relative;
-  width: 214px;
-  height: 214px;
-  border-radius: 14px;
-  overflow: hidden;
+  width: 224px;
+  aspect-ratio: 336 / 296;
+  background: transparent;
+  contain: layout style;
 }
 .dota-map-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.radar-reset-btn {
+  position: absolute;
+  top: 46px;
+  right: 4px;
+  z-index: 5;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.radar-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 /* Live Towers / Barracks / Ancients */
@@ -2242,42 +2722,50 @@ img { display: block; }
 .dota-struct--tower { width: 6px; height: 6px; }
 .dota-struct--barracks { width: 5px; height: 5px; border-radius: 50%; }
 .dota-struct--ancient { width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid #fff; }
-.dota-struct--radiant { background: #ffffff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.55); }
-.dota-struct--dire { background: #ffbe3b; box-shadow: 0 0 6px rgba(255, 190, 59, 0.6); }
-.dota-struct.is-down { opacity: 0.22; box-shadow: none; }
+.dota-struct--radiant { background: #38d97a; box-shadow: 0 0 6px rgba(56, 217, 122, 0.55); }
+.dota-struct--dire { background: #ff4d5e; box-shadow: 0 0 6px rgba(255, 77, 94, 0.55); }
+.dota-struct.is-down { opacity: 0.2; box-shadow: none; }
 
 .dota-rosh-pin {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  background: rgba(185, 128, 255, 0.24);
-  border: 1px solid rgba(185, 128, 255, 0.6);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   display: grid;
   place-items: center;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .dota-rosh-pin.is-alive {
   opacity: 1;
-  box-shadow: 0 0 12px rgba(185, 128, 255, 0.9);
-  animation: dot-pulse 1.5s infinite;
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.38);
 }
-.dota-rosh-pin img { width: 11px; height: 11px; }
+.dota-rosh-pin img { width: 10.5px; height: 10.5px; pointer-events: none; }
 
 .dota-hero-pin {
   position: absolute;
-  transform: translate(-50%, -50%);
+  left: 0;
+  top: 0;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   overflow: hidden;
-  transition: left 0.85s linear, top 0.85s linear, opacity 0.25s;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 0.85s linear, opacity 0.25s;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.radar-pan-canvas.is-moving .dota-hero-pin {
+  transition: none;
 }
 .dota-hero-pin--radiant { border: 1.6px solid var(--rad); }
 .dota-hero-pin--dire { border: 1.6px solid var(--dire); }
-.dota-hero-pin img { width: 100%; height: 100%; object-fit: cover; }
+.dota-hero-pin img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .dota-hero-pin.is-dead { opacity: 0.32; filter: grayscale(1); }
 
 .radar-kf-overlay {

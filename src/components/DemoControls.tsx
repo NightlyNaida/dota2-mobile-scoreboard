@@ -24,7 +24,15 @@ interface DemoControlsProps {
   onSetPhase: (p: MatchPhase) => void;
   onAddKill: (side: Side) => void;
   onScenario: (
-    sc: 'roshan' | 'teamfight' | 'comeback' | 'firstblood' | 'tower' | 'draft' | 'pause',
+    sc:
+      | 'roshan'
+      | 'roshan-spawn'
+      | 'teamfight'
+      | 'comeback'
+      | 'firstblood'
+      | 'tower'
+      | 'draft'
+      | 'pause',
   ) => void;
   onReset: () => void;
 }
@@ -89,10 +97,10 @@ export const DemoControls: React.FC<DemoControlsProps> = ({
           </button>
           <button
             type="button"
-            className={mode === 'stats' && statsSub === 'chart' ? 'is-active' : ''}
-            onClick={() => onJumpStats('chart')}
+            className={mode === 'stats' && statsSub === 'maps' ? 'is-active' : ''}
+            onClick={() => onJumpStats('maps')}
           >
-            График
+            Карты
           </button>
           <button
             type="button"
@@ -150,8 +158,11 @@ export const DemoControls: React.FC<DemoControlsProps> = ({
       <div className="ctrl-group">
         <span className="ctrl-lbl">Игровые события</span>
         <div className="ctrl-grid-2">
+          <button type="button" onClick={() => onScenario('roshan-spawn')}>
+            Появление Рошана
+          </button>
           <button type="button" onClick={() => onScenario('roshan')}>
-            Рошан (Aegis)
+            Рошан убит (Aegis)
           </button>
           <button type="button" onClick={() => onScenario('firstblood')}>
             First Blood (в фид)

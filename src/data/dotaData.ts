@@ -6,12 +6,13 @@ import type {
   DotaTeamInfo,
   KillMarker,
   MapScoreEntry,
+  PastMapStatEntry,
   Side,
   TowerState,
 } from '../types/dota';
 
 export const DOTA_BG = 'assets/dota/bg-dota.jpg';
-export const DOTA_MINIMAP = 'assets/dota/minimap.png';
+export const DOTA_MINIMAP = 'assets/dota/minimap.svg';
 export const DOTA_STREAM = 'assets/dota/stream-dota.png';
 
 export const TEAMS: Record<Side, DotaTeamInfo> = {
@@ -61,7 +62,7 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Faceless Void',
     shortName: 'Void',
     role: 'Pos 1',
-    avatar: 'assets/dota/heroes/void.png',
+    avatar: 'assets/dota/heroes/void.gif',
     winRate: 62.4,
   },
   mk: {
@@ -101,7 +102,7 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Phantom Lancer',
     shortName: 'PL',
     role: 'Pos 1',
-    avatar: 'assets/dota/heroes/pl.png',
+    avatar: 'assets/dota/heroes/pl.gif',
     winRate: 54.2,
   },
   jugg: {
@@ -109,7 +110,7 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Juggernaut',
     shortName: 'Jugg',
     role: 'Pos 2',
-    avatar: 'assets/dota/heroes/jugg.png',
+    avatar: 'assets/dota/heroes/jugg.gif',
     winRate: 51.9,
   },
   mars: {
@@ -117,7 +118,7 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Mars',
     shortName: 'Mars',
     role: 'Pos 3',
-    avatar: 'assets/dota/heroes/mars.png',
+    avatar: 'assets/dota/heroes/mars.gif',
     winRate: 56.6,
   },
   grimstroke: {
@@ -125,7 +126,7 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Grimstroke',
     shortName: 'Grim',
     role: 'Pos 4',
-    avatar: 'assets/dota/heroes/grimstroke.png',
+    avatar: 'assets/dota/heroes/grimstroke.gif',
     winRate: 52.8,
   },
   ban5: {
@@ -133,25 +134,25 @@ export const HEROES: Record<string, DotaHero> = {
     name: 'Oracle',
     shortName: 'Oracle',
     role: 'Pos 5',
-    avatar: 'assets/dota/heroes/ban5.png',
+    avatar: 'assets/dota/heroes/oracle.gif',
     winRate: 57.1,
   },
 };
 
 export const INITIAL_BANS = {
   radiant: [
-    'assets/dota/heroes/ban1.gif',
-    'assets/dota/heroes/ban2.gif',
-    'assets/dota/heroes/ban3.gif',
-    'assets/dota/heroes/ban4.gif',
-    'assets/dota/heroes/grimstroke.png',
+    'assets/dota/heroes/ban_invoker.gif',
+    'assets/dota/heroes/ban_rubick.gif',
+    'assets/dota/heroes/ban_puck.gif',
+    'assets/dota/heroes/ban_es.gif',
+    'assets/dota/heroes/ban_lion.gif',
   ],
   dire: [
-    'assets/dota/heroes/ban2.gif',
-    'assets/dota/heroes/ban4.gif',
-    'assets/dota/heroes/ban1.gif',
-    'assets/dota/heroes/ban3.gif',
-    'assets/dota/heroes/enigma.gif',
+    'assets/dota/heroes/ban_tiny.gif',
+    'assets/dota/heroes/ban_tusk.gif',
+    'assets/dota/heroes/ban_puck.gif',
+    'assets/dota/heroes/ban_invoker.gif',
+    'assets/dota/heroes/ban_rubick.gif',
   ],
 };
 
@@ -318,6 +319,67 @@ export const INITIAL_MAPS: MapScoreEntry[] = [
   { id: 'm3', label: 'Карта 3', radiantKills: 23, direKills: 12, state: 'live' },
   { id: 'm4', label: 'Карта 4', state: 'upcoming' },
   { id: 'm5', label: 'Карта 5', state: 'upcoming' },
+];
+
+export const PAST_SERIES_MAPS: PastMapStatEntry[] = [
+  {
+    id: 'pm-1',
+    mapNumber: 1,
+    duration: '38:14',
+    winner: 'radiant',
+    kills: { radiant: 34, dire: 19 },
+    netWorth: { radiant: 78400, dire: 62000 },
+    goldLead: 16400,
+    towers: { radiant: 11, dire: 3 },
+    barracks: { radiant: 6, dire: 0 },
+    roshans: { radiant: 2, dire: 0 },
+    firstBlood: 'radiant',
+    heroes: {
+      radiant: [
+        'assets/dota/heroes/void.gif',
+        'assets/dota/heroes/ban_puck.gif',
+        'assets/dota/heroes/mars.gif',
+        'assets/dota/heroes/ban_rubick.gif',
+        'assets/dota/heroes/sd.gif',
+      ],
+      dire: [
+        'assets/dota/heroes/jugg.gif',
+        'assets/dota/heroes/ban_invoker.gif',
+        'assets/dota/heroes/ban_tiny.gif',
+        'assets/dota/heroes/ban_tusk.gif',
+        'assets/dota/heroes/oracle.gif',
+      ],
+    },
+  },
+  {
+    id: 'pm-2',
+    mapNumber: 2,
+    duration: '44:52',
+    winner: 'dire',
+    kills: { radiant: 16, dire: 29 },
+    netWorth: { radiant: 64200, dire: 78300 },
+    goldLead: 14100,
+    towers: { radiant: 4, dire: 10 },
+    barracks: { radiant: 0, dire: 4 },
+    roshans: { radiant: 1, dire: 2 },
+    firstBlood: 'dire',
+    heroes: {
+      radiant: [
+        'assets/dota/heroes/pl.gif',
+        'assets/dota/heroes/ban_invoker.gif',
+        'assets/dota/heroes/ban_es.gif',
+        'assets/dota/heroes/grimstroke.gif',
+        'assets/dota/heroes/ban_lion.gif',
+      ],
+      dire: [
+        'assets/dota/heroes/mk.gif',
+        'assets/dota/heroes/dp.gif',
+        'assets/dota/heroes/enigma.gif',
+        'assets/dota/heroes/ban_rubick.gif',
+        'assets/dota/heroes/sd.gif',
+      ],
+    },
+  },
 ];
 
 export const INITIAL_CHART: ChartPoint[] = [

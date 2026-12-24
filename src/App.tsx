@@ -22,7 +22,7 @@ export default function App() {
 
   const [mode, setMode] = useState<WidgetMode>('overview');
   const [mediaSub, setMediaSub] = useState<MediaSubTab>('stream');
-  const [statsSub, setStatsSub] = useState<StatsSubTab>('chart');
+  const [statsSub, setStatsSub] = useState<StatsSubTab>('maps');
   const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('bo3');
   const [expandedPlayers, setExpandedPlayers] = useState(false);
   const [isOverviewCollapsed, setIsOverviewCollapsed] = useState(false);
@@ -273,7 +273,11 @@ export default function App() {
                   transform: `translate3d(calc(${-slideIndex * (100 / 3)}% + ${dragPx}px), 0, 0)`,
                 }}
               >
-                <div className="carousel-slide">
+                <div
+                  className={`carousel-slide${
+                    !isDragging && mode !== 'stats' ? ' is-offscreen' : ''
+                  }`}
+                >
                   <TabStats
                     state={state}
                     subTab={statsSub}
@@ -282,7 +286,11 @@ export default function App() {
                   />
                 </div>
 
-                <div className="carousel-slide">
+                <div
+                  className={`carousel-slide${
+                    !isDragging && mode !== 'overview' ? ' is-offscreen' : ''
+                  }`}
+                >
                   <TabOverview
                     state={state}
                     seriesFormat={seriesFormat}
@@ -298,7 +306,11 @@ export default function App() {
                   />
                 </div>
 
-                <div className="carousel-slide">
+                <div
+                  className={`carousel-slide${
+                    !isDragging && mode !== 'media' ? ' is-offscreen' : ''
+                  }`}
+                >
                   <TabMedia
                     state={state}
                     subTab={mediaSub}
